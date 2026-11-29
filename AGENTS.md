@@ -59,7 +59,7 @@ edits them, and with no conflict at all when upstream adds new ones:
   issue templates);
 - upstream's branding: `favicon.ico`, `favicon.png` and every project reference to them
   (`PackageIcon`, the `None Include="../favicon.png"` item, `ApplicationIcon`, the
-  `AvaloniaResource`);
+  `AvaloniaResource`, the `Icon` attribute of the demo window);
 - upstream's solution file (`YoutubeExplode.slnx`, `YoutubeExplode.sln` before 6.6). The fork
   keeps its own `YoutubeDownloader.sln`, and exactly one solution file may exist at the root
   because CI runs `dotnet build` with no arguments. A project upstream adds or removes must
@@ -103,7 +103,9 @@ differs is a merge mistake.
    `Directory.Packages.props` like every other package (central package management: a
    `PackageReference` carries no `Version`).
 6. `YoutubeDownloader.Converter/Readme.md` links ffbinaries.com for the FFmpeg download.
-7. Demo projects: no application icon.
+7. Demo projects: no application icon and no window icon — `Views/MainWindow.axaml` of the
+   GUI demo loses upstream's `Icon="/favicon.ico"`, which makes the window fail at startup
+   when the asset is missing.
 
 `Converter.cs` carries no fork delta. The `-movflags faststart` patch the fork had since
 2023 was removed in 6.6.3: the 6.5.7 merge had left it applied only when subtitles were
