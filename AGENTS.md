@@ -1,0 +1,183 @@
+# AGENTS.md — fork contract
+
+Etherna YoutubeDownloader is a long-lived fork of
+[YoutubeExplode](https://github.com/Tyrrrz/YoutubeExplode). It follows upstream by merging
+upstream release tags and carries a small, deliberate delta. This file is the contract for
+whoever merges the next upstream release, human or agent: what the fork renames, what it
+removes, what it adds, and how a release is verified and published.
+
+**Upstream baseline: 6.6.3** (merge chain: … → 6.4.4 → 6.5.3 → 6.5.7 → 6.6.3).
+
+## Branches, remotes, tags
+
+- Fork branch: `main`, on `origin` (`Etherna/youtube-downloader`). Releases are cut from it.
+- Upstream remote: `youtubeExplode` (`Tyrrrz/YoutubeExplode`). Its default branch is `prime`
+  since 6.6; `master` is no longer updated. Release tags are bare versions (`6.6.3`, `6.6`).
+- Fork release tags: `eth-vX.Y.Z` (`GitVersion.yml` sets `tag-prefix: 'eth-v'`), where X.Y.Z
+  is the upstream version the release merges.
+
+## Rename rules
+
+Only paths, assemblies and packages are renamed:
+
+| Upstream | Fork |
+|---|---|
+| `YoutubeExplode/YoutubeExplode.csproj` | `YoutubeDownloader/YoutubeDownloader.csproj` |
+| `YoutubeExplode.Converter/`, `.Tests/`, `.Converter.Tests/`, `.Demo.Cli/`, `.Demo.Gui/` | `YoutubeDownloader.*` (directory and project file) |
+| assemblies `YoutubeExplode`, `YoutubeExplode.Converter` | `YoutubeDownloader`, `YoutubeDownloader.Converter` |
+| packages `YoutubeExplode`, `YoutubeExplode.Converter` | `Etherna.YoutubeDownloader`, `Etherna.YoutubeDownloader.Converter` (`<PackageId>Etherna.$(AssemblyName)</PackageId>`) |
+| `License.txt` | `LICENSE`, with the Etherna copyright lines added |
+
+Deliberately kept with the upstream name:
+
+- every C# namespace and type (`namespace YoutubeExplode…`, `YoutubeExplodeException`, …).
+  Source files are identical to upstream apart from the fork delta below: never run a
+  namespace rename;
+- the strong-name seed `<AssemblyOriginatorKeySeed>YoutubeExplode</AssemblyOriginatorKeySeed>`
+  in `Directory.Build.props`;
+- the upstream body of `Readme.md` (below the fork preamble) and of
+  `YoutubeDownloader.Converter/Readme.md`.
+
+Since only paths change, git's rename detection carries upstream edits onto the fork paths.
+After a merge the rename work is limited to:
+
+- the `ProjectReference` paths of the five projects that reference another one: upstream's
+  path style (`../X/X.csproj`) with the fork's project names;
+- files upstream adds inside a renamed directory: git reports `CONFLICT (file location)` and
+  has already placed them under `YoutubeDownloader*/` — accept them with `git add`.
+
+Residue check: `git ls-files | grep '^YoutubeExplode'` is empty, and no `.csproj`, `.props`,
+`.sln`, `.json` or `.yml` matches `YoutubeExplode[./\\]|Deorcify|favicon`.
+
+## Files the fork does not track
+
+Delete them again after every merge. They come back as modify/delete conflicts when upstream
+edits them, and with no conflict at all when upstream adds new ones:
+
+- upstream's GitHub configuration: everything under `.github/` except the fork's own
+  `workflows/nuget-stable-deploy.yml` (`workflows/main.yml`, `dependabot.yml`, `release.yml`,
+  issue templates);
+- upstream's branding: `favicon.ico`, `favicon.png` and every project reference to them
+  (`PackageIcon`, the `None Include="../favicon.png"` item, `ApplicationIcon`, the
+  `AvaloniaResource`);
+- upstream's solution file (`YoutubeExplode.slnx`, `YoutubeExplode.sln` before 6.6). The fork
+  keeps its own `YoutubeDownloader.sln`, and exactly one solution file may exist at the root
+  because CI runs `dotnet build` with no arguments. A project upstream adds or removes must
+  be mirrored in `YoutubeDownloader.sln` by hand.
+
+Everything else upstream ships is tracked, including the test and demo projects,
+`.devcontainer/` and `Contributing.md`.
+
+Fork-owned files, absent upstream: `AGENTS.md`, `GitVersion.yml`, `YoutubeDownloader.sln`,
+`YoutubeDownloader/IYoutubeClient.cs`, `.github/workflows/nuget-stable-deploy.yml`, `.idea/`.
+`.assets/demo.png` differs from upstream's: keep the fork's on conflict.
+
+## Fork delta
+
+The complete list of what differs from upstream beyond the renames. Anything else that
+differs is a merge mistake.
+
+1. **`IYoutubeClient`** (`YoutubeDownloader/IYoutubeClient.cs`): an interface exposing the
+   `Channels`, `Playlists`, `Search` and `Videos` clients, implemented by `YoutubeClient`
+   (`public class YoutubeClient : IYoutubeClient, IDisposable`). Consumers inject it.
+   *Audit rule*: when upstream adds, removes or renames a public member of `YoutubeClient`,
+   mirror it in the interface.
+2. **No Deorcify.** Upstream's main project references the `Deorcify` package, which limits
+   the library's availability in Russia and Belarus. The fork removes the `PackageReference`
+   and also its `PackageVersion` in `Directory.Packages.props`: with the version gone, a
+   reference that slips back in through a merge fails the restore (NU1010) instead of
+   shipping unnoticed.
+   *Audit rule*: after each merge `grep -il deorcify */obj/project.assets.json` finds
+   nothing, and new upstream dependencies are checked for equivalent behaviour.
+3. **No upstream political statements or branding.** `Readme.md` has the fork preamble
+   prepended and loses the badges, the donation banner, the icon and the "Terms of use"
+   section; `Directory.Build.props` drops upstream's `Description`, which carries the
+   Russia/Belarus note.
+4. **Packaging identity**, in `Directory.Build.props` and the two packable projects:
+   Etherna `Company` and `Copyright`, `PackageId` `Etherna.*`, the fork's project and
+   repository URLs, `PackageLicenseFile` `LICENSE` (packed from the repository root) in place
+   of `PackageLicenseExpression`, symbol packages (`snupkg`), `ContinuousIntegrationBuild`,
+   `NoWarn` CS1591, `LangVersion` `latest` (kept from before 6.6; the build no longer needs
+   it).
+5. **Versioning by GitVersion.** `Directory.Build.props` has no `<Version>`; the two packable
+   projects reference `GitVersion.MsBuild`, whose version is pinned in
+   `Directory.Packages.props` like every other package (central package management: a
+   `PackageReference` carries no `Version`).
+6. `YoutubeDownloader.Converter/Readme.md` links ffbinaries.com for the FFmpeg download.
+7. Demo projects: no application icon; `YoutubeDownloader.Demo.Gui.csproj` sets
+   `LangVersion` `preview`.
+
+`Converter.cs` carries no fork delta. The `-movflags faststart` patch the fork had since
+2023 was removed in 6.6.3: the 6.5.7 merge had left it applied only when subtitles were
+embedded, and the known consumer re-encodes the downloaded file anyway. Mind that the
+converter always remuxes through FFmpeg, so its MP4 output has the `moov` atom at the end
+even though YouTube serves it first: a consumer that plays or serves the converter's output
+directly has to add fast-start in its own pipeline.
+
+### What upstream's build system does to the fork (since 6.6)
+
+- **Central package management**: all versions live in `Directory.Packages.props`.
+- **Strong naming** through `Snek`: assemblies are signed with a key derived from
+  `AssemblyOriginatorKeySeed`. The fork keeps upstream's seed, which gives
+  `PublicKeyToken=38e8701660f6cf4a`. Changing the seed changes the assembly identity for
+  every consumer.
+- **Internalized dependencies** through `Binternal` (`Internalize="true"`): AngleSharp,
+  JsonExtensions and PowerKit are merged into `YoutubeDownloader.dll`, CliWrap and PowerKit
+  into `YoutubeDownloader.Converter.dll`. They are not package dependencies any more.
+
+## Merging an upstream release
+
+Conflict classes to expect, and how each resolves:
+
+- `rename/delete` — upstream deleted a file the fork only renamed: `git rm`, after checking
+  that the fork's blob equals the baseline's (`git rev-parse HEAD:<fork path>` against
+  `<baseline>:<upstream path>`);
+- `modify/delete` — a file from "Files the fork does not track": `git rm`;
+- `file location` — a new upstream file in a renamed directory: `git add`;
+- content conflicts in the project files, `Directory.Build.props` and `Readme.md`: take
+  upstream's side and re-apply the delta listed above.
+
+Whole-merge check, before committing: for every file upstream touched, the fork's diff
+against upstream must be the same on both sides of the merge —
+`diff <(git show <baseline>:<upstream path>) <(git show HEAD:<fork path>)` against
+`diff <(git show <tag>:<upstream path>) <(git show :<fork path>)`. Only the hand-resolved
+files may differ, and each must show exactly the delta listed above.
+
+## Verification
+
+```
+dotnet build -c Release --no-incremental
+dotnet test YoutubeDownloader.Tests -c Release --no-build
+dotnet test YoutubeDownloader.Converter.Tests -c Release --no-build
+dotnet pack -c Release -o <scratch dir outside the repo>
+```
+
+- The build covers netstandard2.0, net6.0, net7.0 and net10.0 and treats warnings as errors.
+- The tests are upstream's and talk to live YouTube; the converter ones also download FFmpeg.
+  They need a network YouTube does not treat as a bot, which is why CI keeps them commented
+  out: run them locally before a release. At 6.6.3: 167 passed and 8 skipped by upstream,
+  12 passed.
+- No test pins the fork delta: the whole-merge check above is what protects it.
+- The pack must produce exactly `Etherna.YoutubeDownloader.X.Y.Z.nupkg`,
+  `Etherna.YoutubeDownloader.Converter.X.Y.Z.nupkg` and their `.snupkg`.
+
+## Release
+
+1. Tag the tip of `main` — the merge commit or the last follow-up commit — `eth-vX.Y.Z`.
+2. Pack locally and check names and version before pushing: GitVersion reads the version
+   from the tag, while an untagged commit after the merge gets the next patch number.
+3. `git push origin main eth-vX.Y.Z`. The tag triggers
+   `.github/workflows/nuget-stable-deploy.yml`: build, pack and push to nuget.org.
+4. The push uses nuget.org trusted publishing: `NuGet/login@v1` with the organization secret
+   `NUGET_USER`, matched on nuget.org by a Trusted Publishing policy (owner `etherna`) bound
+   to the repository `Etherna/youtube-downloader` and to the workflow file
+   `nuget-stable-deploy.yml`. There is no stored API key, and renaming the workflow file
+   breaks the policy.
+5. The release is done when the workflow run is green and its push step lists both packages.
+
+## Commit conventions
+
+- merge commit: `merge YTExplode X.Y.Z`, no body;
+- follow-up commits: short, lowercase, imperative (`update github workflow`,
+  `remove faststart flag`);
+- baseline update of this file: `update AGENTS.md upstream baseline to X.Y.Z`.
