@@ -41,10 +41,11 @@ public class PlaylistSpecs(ITestOutputHelper testOutput)
         // Arrange
         using var youtube = new YoutubeClient();
 
-        // Act & assert
-        var ex = await Assert.ThrowsAsync<PlaylistUnavailableException>(async () =>
-            await youtube.Playlists.GetAsync(PlaylistIds.Private)
-        );
+        // Act
+        var act = async () => await youtube.Playlists.GetAsync(PlaylistIds.Private);
+
+        // Assert
+        var ex = (await act.Should().ThrowAsync<PlaylistUnavailableException>()).Which;
 
         testOutput.WriteLine(ex.ToString());
     }
@@ -55,10 +56,11 @@ public class PlaylistSpecs(ITestOutputHelper testOutput)
         // Arrange
         using var youtube = new YoutubeClient();
 
-        // Act & assert
-        var ex = await Assert.ThrowsAsync<PlaylistUnavailableException>(async () =>
-            await youtube.Playlists.GetAsync(PlaylistIds.NonExisting)
-        );
+        // Act
+        var act = async () => await youtube.Playlists.GetAsync(PlaylistIds.NonExisting);
+
+        // Assert
+        var ex = (await act.Should().ThrowAsync<PlaylistUnavailableException>()).Which;
 
         testOutput.WriteLine(ex.ToString());
     }
@@ -68,8 +70,9 @@ public class PlaylistSpecs(ITestOutputHelper testOutput)
     [InlineData(PlaylistIds.MusicMix)]
     [InlineData(PlaylistIds.VideoMix)]
     [InlineData(PlaylistIds.MusicAlbum)]
-    [InlineData(PlaylistIds.ContainsLongVideos)]
     [InlineData(PlaylistIds.Weird)]
+    [InlineData(PlaylistIds.ContainsLongVideos)]
+    [InlineData(PlaylistIds.ContainsUnavailableVideos)]
     public async Task I_can_get_the_metadata_of_any_available_playlist(string playlistId)
     {
         // Arrange
@@ -159,8 +162,9 @@ public class PlaylistSpecs(ITestOutputHelper testOutput)
     [InlineData(PlaylistIds.VideoMix)]
     [InlineData(PlaylistIds.MusicAlbum)]
     [InlineData(PlaylistIds.UserUploads)]
-    [InlineData(PlaylistIds.ContainsLongVideos)]
     [InlineData(PlaylistIds.Weird)]
+    [InlineData(PlaylistIds.ContainsLongVideos)]
+    [InlineData(PlaylistIds.ContainsUnavailableVideos)]
     public async Task I_can_get_videos_included_in_any_available_playlist(string playlistId)
     {
         // Arrange

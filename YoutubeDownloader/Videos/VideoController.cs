@@ -1,11 +1,12 @@
-﻿using System.Net.Http;
+using System;
+using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
+using JsonExtensions.Reading;
 using YoutubeExplode.Bridge;
 using YoutubeExplode.Exceptions;
 using YoutubeExplode.Utils;
-using YoutubeExplode.Utils.Extensions;
 
 namespace YoutubeExplode.Videos;
 
@@ -85,19 +86,12 @@ internal class VideoController(HttpClient http)
         }
     }
 
-    public async ValueTask<PlayerResponse> GetPlayerResponseAsync(
+    private async ValueTask<PlayerResponse> GetPlayerResponseForVisionOsAsync(
         VideoId videoId,
+        string visitorData,
         CancellationToken cancellationToken = default
     )
     {
-        var visitorData = await ResolveVisitorDataAsync(cancellationToken);
-
-        // The most optimal client to impersonate is any mobile client, because they
-        // don't require signature deciphering (for both normal and n-parameter signatures).
-        // YouTube now requires Proof of Origin (PO) tokens for most Innertube clients (iOS, Android, etc.),
-        // causing stream downloads to fail with 403 Forbidden errors. The ANDROID_VR client (Oculus Quest)
-        // still works without PO tokens and provides full format access.
-        // https://github.com/Tyrrrz/YoutubeExplode/issues/933
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
             "https://www.youtube.com/youtubei/v1/player"
@@ -107,18 +101,18 @@ internal class VideoController(HttpClient http)
             // lang=json
             $$"""
             {
-              "videoId": {{Json.Serialize(videoId)}},
+              "videoId": {{Json.Encode(videoId)}},
               "contentCheckOk": true,
+              "racyCheckOk": true,
               "context": {
                 "client": {
-                  "clientName": "ANDROID_VR",
-                  "clientVersion": "1.60.19",
-                  "deviceMake": "Oculus",
-                  "deviceModel": "Quest 3",
-                  "osName": "Android",
-                  "osVersion": "12L",
-                  "platform": "MOBILE",
-                  "visitorData": {{Json.Serialize(visitorData)}},
+                  "clientName": "VISIONOS",
+                  "clientVersion": "1.02",
+                  "deviceMake": "Apple",
+                  "deviceModel": "RealityDevice17,1",
+                  "osName": "visionOS",
+                  "osVersion": "26.5.23O471",
+                  "visitorData": {{Json.Encode(visitorData)}},
                   "hl": "en",
                   "gl": "US",
                   "utcOffsetMinutes": 0
@@ -128,11 +122,9 @@ internal class VideoController(HttpClient http)
             """
         );
 
-        // User agent appears to be sometimes required when impersonating Android
-        // https://github.com/iv-org/invidious/issues/3230#issuecomment-1226887639
         request.Headers.Add(
             "User-Agent",
-            "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; Quest 3 Build/SQ3A.220605.009.A1) gzip"
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
         );
 
         using var response = await Http.SendAsync(request, cancellationToken);
@@ -145,20 +137,74 @@ internal class VideoController(HttpClient http)
         if (!playerResponse.IsAvailable)
             throw new VideoUnavailableException($"Video '{videoId}' is not available.");
 
+        if (!playerResponse.IsPlayable)
+            throw new VideoUnplayableException($"Video '{videoId}' is unplayable.");
+
         return playerResponse;
     }
 
-    public async ValueTask<PlayerResponse> GetPlayerResponseAsync(
+    private async ValueTask<PlayerResponse> GetPlayerResponseForAndroidAsync(
         VideoId videoId,
+        string visitorData,
+        CancellationToken cancellationToken = default
+    )
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            "https://www.youtube.com/youtubei/v1/player"
+        );
+
+        request.Content = new StringContent(
+            // lang=json
+            $$"""
+            {
+              "videoId": {{Json.Encode(videoId)}},
+              "contentCheckOk": true,
+              "racyCheckOk": true,
+              "context": {
+                "client": {
+                  "clientName": "ANDROID",
+                  "clientVersion": "21.26.364",
+                  "androidSdkVersion": 30,
+                  "osName": "Android",
+                  "osVersion": "11",
+                  "visitorData": {{Json.Encode(visitorData)}},
+                  "hl": "en",
+                  "gl": "US",
+                  "utcOffsetMinutes": 0
+                }
+              }
+            }
+            """
+        );
+        request.Headers.Add(
+            "User-Agent",
+            "com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip"
+        );
+
+        using var response = await Http.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        var playerResponse = PlayerResponse.Parse(
+            await response.Content.ReadAsStringAsync(cancellationToken)
+        );
+
+        if (!playerResponse.IsAvailable)
+            throw new VideoUnavailableException($"Video '{videoId}' is not available.");
+
+        if (!playerResponse.IsPlayable)
+            throw new VideoUnplayableException($"Video '{videoId}' is unplayable.");
+
+        return playerResponse;
+    }
+
+    private async ValueTask<PlayerResponse> GetPlayerResponseForTvAsync(
+        VideoId videoId,
+        string visitorData,
         string? signatureTimestamp,
         CancellationToken cancellationToken = default
     )
     {
-        var visitorData = await ResolveVisitorDataAsync(cancellationToken);
-
-        // The only client that can handle age-restricted videos without authentication is the
-        // TVHTML5_SIMPLY_EMBEDDED_PLAYER client.
-        // This client does require signature deciphering, so we only use it as a fallback.
         using var request = new HttpRequestMessage(
             HttpMethod.Post,
             "https://www.youtube.com/youtubei/v1/player"
@@ -168,27 +214,31 @@ internal class VideoController(HttpClient http)
             // lang=json
             $$"""
             {
-              "videoId": {{Json.Serialize(videoId)}},
-              "context": {
-                "client": {
-                  "clientName": "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
-                  "clientVersion": "2.0",
-                  "visitorData": {{Json.Serialize(visitorData)}},
-                  "hl": "en",
-                  "gl": "US",
-                  "utcOffsetMinutes": 0
+                "videoId": {{Json.Encode(videoId)}},
+                "context": {
+                    "client": {
+                        "clientName": "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+                        "clientVersion": "2.0",
+                        "visitorData": {{Json.Encode(visitorData)}},
+                        "hl": "en",
+                        "gl": "US",
+                        "utcOffsetMinutes": 0
+                    },
+                    "thirdParty": {
+                        "embedUrl": "https://www.youtube.com"
+                    }
                 },
-                "thirdParty": {
-                  "embedUrl": "https://www.youtube.com"
+                "playbackContext": {
+                    "contentPlaybackContext": {
+                        "signatureTimestamp": {{Json.Encode(signatureTimestamp)}}
+                    }
                 }
-              },
-              "playbackContext": {
-                "contentPlaybackContext": {
-                  "signatureTimestamp": {{Json.Serialize(signatureTimestamp)}}
-                }
-              }
             }
             """
+        );
+        request.Headers.Add(
+            "User-Agent",
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/89.0.4389.114 Safari/537.36"
         );
 
         using var response = await Http.SendAsync(request, cancellationToken);
@@ -201,6 +251,46 @@ internal class VideoController(HttpClient http)
         if (!playerResponse.IsAvailable)
             throw new VideoUnavailableException($"Video '{videoId}' is not available.");
 
+        if (!playerResponse.IsPlayable)
+            throw new VideoUnplayableException($"Video '{videoId}' is unplayable.");
+
         return playerResponse;
     }
+
+    public async ValueTask<PlayerResponse> GetPlayerResponseAsync(
+        VideoId videoId,
+        string? signatureTimestamp = null,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var visitorData = await ResolveVisitorDataAsync(cancellationToken);
+
+        // We use the TV client for age-restricted videos as it circumvents the age gate, but it
+        // imposes signature ciphering, so we only use this client if we have a signature timestamp.
+        if (!string.IsNullOrWhiteSpace(signatureTimestamp))
+        {
+            return await GetPlayerResponseForTvAsync(
+                videoId,
+                visitorData,
+                signatureTimestamp,
+                cancellationToken
+            );
+        }
+
+        try
+        {
+            // VisionOS is the primary client, as it works for most videos
+            return await GetPlayerResponseForVisionOsAsync(videoId, visitorData, cancellationToken);
+        }
+        catch (Exception ex) when (ex is VideoUnplayableException or VideoUnavailableException)
+        {
+            // Android is used as a fallback as it works for certain other videos, such as videos intended for kids
+            return await GetPlayerResponseForAndroidAsync(videoId, visitorData, cancellationToken);
+        }
+    }
+
+    public async ValueTask<PlayerResponse> GetPlayerResponseAsync(
+        VideoId videoId,
+        CancellationToken cancellationToken = default
+    ) => await GetPlayerResponseAsync(videoId, null, cancellationToken);
 }

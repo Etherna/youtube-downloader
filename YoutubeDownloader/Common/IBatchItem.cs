@@ -1,7 +1,7 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
-using YoutubeExplode.Utils.Extensions;
+using PowerKit.Extensions;
 
 namespace YoutubeExplode.Common;
 
@@ -38,7 +38,9 @@ public static class BatchItemExtensions
         public async ValueTask<IReadOnlyList<T>> CollectAsync(int count) =>
             await source.TakeAsync(count).ToListAsync();
 
-        /// <inheritdoc cref="BatchItemExtensions.CollectAsync{T}(System.Collections.Generic.IAsyncEnumerable{T})" />
+        /// <summary>
+        /// Enumerates all items in the sequence and buffers them in memory.
+        /// </summary>
         public ValueTaskAwaiter<IReadOnlyList<T>> GetAwaiter() =>
             source.CollectAsync().GetAwaiter();
     }

@@ -5,10 +5,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="CSharpier.MsBuild" Version="1.2.1" PrivateAssets="all" />
+    <PackageReference Include="CSharpier.MsBuild" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\YoutubeDownloader\YoutubeDownloader.csproj" />
+    <ProjectReference Include="../YoutubeDownloader/YoutubeDownloader.csproj" />
   </ItemGroup>
 </Project>

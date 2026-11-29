@@ -1,8 +1,8 @@
 using System;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using PowerKit.Extensions;
 using YoutubeExplode.Common;
-using YoutubeExplode.Utils.Extensions;
 
 namespace YoutubeExplode.Videos.Streams;
 
@@ -18,12 +18,12 @@ public readonly partial struct VideoQuality(string label, int maxHeight, int fra
         : this(FormatLabel(maxHeight, framerate), maxHeight, framerate) { }
 
     /// <summary>
-    /// Quality label, as seen on YouTube (e.g. 1080p, 720p60, etc).
+    /// Quality label, as seen on YouTube (e.g., 1080p, 720p60, etc).
     /// </summary>
     public string Label { get; } = label;
 
     /// <summary>
-    /// Maximum video height allowed by this quality (e.g. 1080 for 1080p60).
+    /// Maximum video height allowed by this quality (e.g., 1080 for 1080p60).
     /// Actual video height may be lower in some cases.
     /// </summary>
     public int MaxHeight { get; } = maxHeight;
@@ -34,7 +34,7 @@ public readonly partial struct VideoQuality(string label, int maxHeight, int fra
     public int Framerate { get; } = framerate;
 
     /// <summary>
-    /// Whether this is a high definition video (i.e. 1080p or above).
+    /// Whether this is a high definition video (i.e., 1080p or above).
     /// </summary>
     public bool IsHighDefinition => MaxHeight >= 1080;
 
@@ -88,9 +88,7 @@ public partial struct VideoQuality
         var framerate = match
             .Groups[2]
             .Value.NullIfWhiteSpace()
-            ?.Pipe(s =>
-                int.TryParse(s, CultureInfo.InvariantCulture, out var result) ? result : (int?)null
-            );
+            ?.Pipe(s => int.ParseOrNull(s, CultureInfo.InvariantCulture));
 
         return new VideoQuality(label, maxHeight, framerate ?? framerateFallback);
     }
@@ -240,9 +238,7 @@ public partial struct VideoQuality : IComparable<VideoQuality>, IEquatable<Video
     /// </summary>
     public static bool operator ==(VideoQuality left, VideoQuality right) => left.Equals(right);
 
-    /// <summary>
-    /// Equality check.
-    /// </summary>
+    /// <inheritdoc cref="operator ==(VideoQuality, VideoQuality)" />
     public static bool operator !=(VideoQuality left, VideoQuality right) => !(left == right);
 
     /// <summary>
@@ -251,9 +247,7 @@ public partial struct VideoQuality : IComparable<VideoQuality>, IEquatable<Video
     public static bool operator >(VideoQuality left, VideoQuality right) =>
         left.CompareTo(right) > 0;
 
-    /// <summary>
-    /// Comparison.
-    /// </summary>
+    /// <inheritdoc cref="operator >(VideoQuality, VideoQuality)" />
     public static bool operator <(VideoQuality left, VideoQuality right) =>
         left.CompareTo(right) < 0;
 }

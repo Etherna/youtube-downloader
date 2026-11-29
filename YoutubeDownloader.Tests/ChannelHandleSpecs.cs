@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using FluentAssertions;
 using Xunit;
 using YoutubeExplode.Channels;
@@ -47,7 +47,10 @@ public class ChannelHandleSpecs
         string channelHandleOrUrl
     )
     {
-        // Act & assert
-        Assert.Throws<ArgumentException>(() => ChannelHandle.Parse(channelHandleOrUrl));
+        // Act
+        var act = () => ChannelHandle.Parse(channelHandleOrUrl);
+
+        // Assert
+        act.Should().ThrowExactly<ArgumentException>();
     }
 }

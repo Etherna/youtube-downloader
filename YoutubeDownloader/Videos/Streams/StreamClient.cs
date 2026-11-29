@@ -7,12 +7,12 @@ using System.Net.Http;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using PowerKit.Extensions;
 using YoutubeExplode.Bridge;
 using YoutubeExplode.Bridge.Cipher;
 using YoutubeExplode.Common;
 using YoutubeExplode.Exceptions;
 using YoutubeExplode.Utils;
-using YoutubeExplode.Utils.Extensions;
 using YoutubeExplode.Videos.ClosedCaptions;
 
 namespace YoutubeExplode.Videos.Streams;
@@ -92,13 +92,16 @@ public class StreamClient(HttpClient http)
     {
         foreach (var streamData in streamDatas)
         {
+            // SABR / server-side streams have no progressive URL we can download.
+            // ANDROID in particular mixes one muxed itag-18 URL with SABR-only adaptive
+            // formats, so skip those instead of failing the whole manifest.
+            var url = streamData.Url;
+            if (string.IsNullOrWhiteSpace(url))
+                continue;
+
             var itag =
                 streamData.Itag
                 ?? throw new YoutubeExplodeException("Failed to extract the stream itag.");
-
-            var url =
-                streamData.Url
-                ?? throw new YoutubeExplodeException("Failed to extract the stream URL.");
 
             // Handle cipher-protected streams
             if (!string.IsNullOrWhiteSpace(streamData.Signature))
@@ -158,7 +161,8 @@ public class StreamClient(HttpClient http)
                         streamData.IsAudioLanguageDefault,
                         streamData.VideoCodec,
                         videoQuality,
-                        videoResolution
+                        videoResolution,
+                        streamData.IsVideoUpscaled
                     );
 
                     yield return streamInfo;
@@ -173,7 +177,8 @@ public class StreamClient(HttpClient http)
                         bitrate,
                         streamData.VideoCodec,
                         videoQuality,
-                        videoResolution
+                        videoResolution,
+                        streamData.IsVideoUpscaled
                     );
 
                     yield return streamInfo;

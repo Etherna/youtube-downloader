@@ -1,10 +1,10 @@
 <Project>
-
   <PropertyGroup>
     <Company>Etherna SA</Company>
     <Copyright>Copyright (C) Oleksii Holub, Copyright (C) 2023 Etherna SA</Copyright>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <CheckEolTargetFramework>false</CheckEolTargetFramework>
     <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
@@ -41,4 +41,8 @@
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
   </PropertyGroup>
 
+  <!-- Shared strong name public key for all packable projects -->
+  <PropertyGroup>
+    <AssemblyOriginatorKeySeed>YoutubeExplode</AssemblyOriginatorKeySeed>
+  </PropertyGroup>
 </Project>

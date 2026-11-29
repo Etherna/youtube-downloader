@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
-using YoutubeExplode.Utils.Extensions;
+using PowerKit.Extensions;
 
 namespace YoutubeExplode.Channels;
 
@@ -51,7 +51,7 @@ public partial struct UserName
 
     /// <summary>
     /// Attempts to parse the specified string as a YouTube user name or profile URL.
-    /// Returns null in case of failure.
+    /// Returns <see langword="null" /> in case of failure.
     /// </summary>
     public static UserName? TryParse(string? userNameOrUrl) =>
         TryNormalize(userNameOrUrl)?.Pipe(name => new UserName(name));
@@ -93,8 +93,6 @@ public partial struct UserName : IEquatable<UserName>
     /// </summary>
     public static bool operator ==(UserName left, UserName right) => left.Equals(right);
 
-    /// <summary>
-    /// Equality check.
-    /// </summary>
+    /// <inheritdoc cref="operator ==(UserName, UserName)" />
     public static bool operator !=(UserName left, UserName right) => !(left == right);
 }

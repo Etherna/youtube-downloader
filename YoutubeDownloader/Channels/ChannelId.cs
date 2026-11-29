@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
-using YoutubeExplode.Utils.Extensions;
+using PowerKit.Extensions;
 
 namespace YoutubeExplode.Channels;
 
@@ -53,7 +53,7 @@ public partial struct ChannelId
 
     /// <summary>
     /// Attempts to parse the specified string as a YouTube channel ID or URL.
-    /// Returns null in case of failure.
+    /// Returns <see langword="null" /> in case of failure.
     /// </summary>
     public static ChannelId? TryParse(string? channelIdOrUrl) =>
         TryNormalize(channelIdOrUrl)?.Pipe(id => new ChannelId(id));
@@ -93,8 +93,6 @@ public partial struct ChannelId : IEquatable<ChannelId>
     /// </summary>
     public static bool operator ==(ChannelId left, ChannelId right) => left.Equals(right);
 
-    /// <summary>
-    /// Equality check.
-    /// </summary>
+    /// <inheritdoc cref="operator ==(ChannelId, ChannelId)" />
     public static bool operator !=(ChannelId left, ChannelId right) => !(left == right);
 }
