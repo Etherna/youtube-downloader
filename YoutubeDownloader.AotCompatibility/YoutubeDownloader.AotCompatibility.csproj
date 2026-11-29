@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Native AOT compatibility probe for YoutubeDownloader and YoutubeDownloader.Converter.
+
+    Publishing it runs the native compiler (ILC) over both assemblies. They are rooted, so all
+    of their code is compiled and not only what Program.cs reaches, and any trim or AOT warning
+    fails the publish.
+
+    The two target frameworks get different builds of the libraries: a net8.0 app resolves
+    their net7.0 assemblies.
+
+      dotnet publish YoutubeDownloader.AotCompatibility -c Release -r linux-x64 -f net10.0
+      dotnet publish YoutubeDownloader.AotCompatibility -c Release -r linux-x64 -f net8.0
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
+    <PublishAot>true</PublishAot>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <!-- TreatWarningsAsErrors alone covers the C# compiler, not the warnings ILC reports -->
+    <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CSharpier.MsBuild" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../YoutubeDownloader.Converter/YoutubeDownloader.Converter.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <TrimmerRootAssembly Include="YoutubeDownloader" />
+    <TrimmerRootAssembly Include="YoutubeDownloader.Converter" />
+  </ItemGroup>
+</Project>

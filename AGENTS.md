@@ -56,8 +56,8 @@ Delete them again after every merge. They come back as modify/delete conflicts w
 edits them, and with no conflict at all when upstream adds new ones:
 
 - upstream's GitHub configuration: everything under `.github/` except the fork's own
-  `workflows/nuget-stable-deploy.yml` (`workflows/main.yml`, `dependabot.yml`, `release.yml`,
-  issue templates);
+  `workflows/nuget-stable-deploy.yml` and `workflows/aot-compatibility.yml`
+  (`workflows/main.yml`, `dependabot.yml`, `release.yml`, issue templates);
 - upstream's branding: `favicon.ico`, `favicon.png` and every project reference to them
   (`PackageIcon`, the `None Include="../favicon.png"` item, `ApplicationIcon`, the
   `AvaloniaResource`, the `Icon` attribute of the demo window);
@@ -70,7 +70,9 @@ Everything else upstream ships is tracked, including the test and demo projects,
 `.devcontainer/` and `Contributing.md`.
 
 Fork-owned files, absent upstream: `AGENTS.md`, `GitVersion.yml`, `YoutubeDownloader.sln`,
-`YoutubeDownloader/IYoutubeClient.cs`, `.github/workflows/nuget-stable-deploy.yml`, `.idea/`.
+`YoutubeDownloader/IYoutubeClient.cs`, `YoutubeDownloader.AotCompatibility/`,
+`.github/workflows/nuget-stable-deploy.yml`, `.github/workflows/aot-compatibility.yml`,
+`.idea/`.
 `.assets/demo.png` differs from upstream's: keep the fork's on conflict.
 
 ## Fork delta
@@ -118,6 +120,28 @@ differs is a merge mistake.
 7. Demo projects: no application icon and no window icon — `Views/MainWindow.axaml` of the
    GUI demo loses upstream's `Icon="/favicon.ico"`, which makes the window fail at startup
    when the asset is missing.
+8. **No internalized dependencies.** Upstream marks five package references with
+   `Internalize="true" PrivateAssets="all"` (AngleSharp, JsonExtensions and PowerKit in the
+   main project, CliWrap and PowerKit in the converter), and `Binternal` merges those
+   packages into the two assemblies. The fork removes the two attributes, so the packages
+   are ordinary dependencies of `Etherna.YoutubeDownloader` and
+   `Etherna.YoutubeDownloader.Converter`, as AngleSharp and CliWrap were up to 6.5.7.
+   It also removes the `Binternal` reference of the two projects and, as for Deorcify, its
+   `PackageVersion`: a reference that comes back through a merge fails the restore
+   (NU1010).
+   The merged assemblies cannot be compiled ahead of time. `JsonExtensions.dll` and
+   `CliWrap.dll` carry their own copy of PowerKit, and below net10.0 they, PowerKit and
+   the project each carry their own PolyShim polyfills; ILRepack (2.0.44 in Binternal
+   1.0.2, 2.0.46 in 1.0.3) adds the nested types of a type it has already imported a
+   second time, and the native AOT compiler crashes on the duplicated type definitions:
+   in a net8.0 or net9.0 app, and in a net10.0 app that preserves one of the assemblies
+   whole.
+   *Audit rule*: after each merge no project file contains `Internalize=` or `Binternal`.
+   The attributes alone must not come back either: without `Binternal`, `PrivateAssets="all"`
+   ships a package that lacks the dependency. The publish of the AOT probe does not notice
+   it, because the native compiler turns the code that needs the missing assembly into a
+   throw; the tests and the probe binaries fail on it at run time. The item can go once the
+   AOT probe (see Verification) publishes with upstream's references restored.
 
 `Converter.cs` carries no fork delta. The `-movflags faststart` patch the fork had since
 2023 was removed in 6.6.3: the 6.5.7 merge had left it applied only when subtitles were
@@ -133,12 +157,13 @@ directly has to add fast-start in its own pipeline.
   `AssemblyOriginatorKeySeed`. The fork keeps upstream's seed, which gives
   `PublicKeyToken=38e8701660f6cf4a`. Changing the seed changes the assembly identity for
   every consumer.
-- **Internalized dependencies** through `Binternal` (`Internalize="true"`): AngleSharp,
-  JsonExtensions and PowerKit are merged into `YoutubeDownloader.dll`, CliWrap and PowerKit
-  into `YoutubeDownloader.Converter.dll`. They are not package dependencies any more.
+- **Internalized dependencies** through `Binternal` (`Internalize="true"`): upstream merges
+  AngleSharp, JsonExtensions and PowerKit into its main assembly, CliWrap and PowerKit into
+  the converter's. The fork does not (item 8 of the fork delta): here they are package
+  dependencies, and `Binternal` is not referenced.
 - **Language version**: no project sets `LangVersion`, in the fork as upstream. The projects
   referencing `PolyShim` get `latest` from that package's props, the others the default of
-  their target framework.
+  their target framework, which is C# 12 for the net8.0 build of the AOT probe.
 
 ## Merging an upstream release
 
@@ -165,6 +190,10 @@ dotnet build -c Release --no-incremental
 dotnet test YoutubeDownloader.Tests -c Release --no-build
 dotnet test YoutubeDownloader.Converter.Tests -c Release --no-build
 dotnet pack -c Release -o <scratch dir outside the repo>
+dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net10.0 -o <scratch dir>/net10.0
+dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net8.0 -o <scratch dir>/net8.0
+<scratch dir>/net10.0/YoutubeDownloader.AotCompatibility <video ID> <scratch dir>/net10.0.mp4
+<scratch dir>/net8.0/YoutubeDownloader.AotCompatibility <video ID> <scratch dir>/net8.0.mp4
 ```
 
 - The build covers netstandard2.0, net6.0, net7.0 and net10.0 and treats warnings as errors.
@@ -172,7 +201,19 @@ dotnet pack -c Release -o <scratch dir outside the repo>
   They need a network YouTube does not treat as a bot, which is why CI keeps them commented
   out: run them locally before a release. At 6.6.3: 167 passed and 8 skipped by upstream,
   12 passed.
-- No test pins the fork delta: the whole-merge check above is what protects it.
+- The two publishes compile the libraries ahead of time, through the fork's probe
+  `YoutubeDownloader.AotCompatibility`: both assemblies are rooted, so all of their code is
+  compiled, and a trim or AOT warning is an error. The net10.0 probe takes the net10.0
+  assemblies, the net8.0 one the net7.0 assemblies. They need the native toolchain of the
+  platform (clang on Linux, `<rid>` `linux-x64`). The binaries then run the public API
+  against live YouTube, on the network the tests need, and with an output path they also
+  download the video and mux it through the FFmpeg found on the `PATH`. CI repeats the two
+  publishes on every pull request (`.github/workflows/aot-compatibility.yml`), after
+  checking the audit rule of item 8 on the project files; it does not run the binaries.
+  An upstream merge pushed straight to `main` opens no pull request: there the local run
+  is the only one.
+- Only item 8 of the fork delta is pinned, by the probe: the whole-merge check above is what
+  protects the rest.
 - The pack must produce exactly `Etherna.YoutubeDownloader.X.Y.Z.nupkg`,
   `Etherna.YoutubeDownloader.Converter.X.Y.Z.nupkg` and their `.snupkg`.
 
