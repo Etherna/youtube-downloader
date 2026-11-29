@@ -1,0 +1,42 @@
+name: Native AOT compatibility
+
+on:
+  pull_request:
+
+jobs:
+  verify-aot:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+
+    - name: Setup .NET SDK
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: '10.0.x'
+
+    # Upstream merges its dependencies into the assemblies: see item 8 of the fork delta in
+    # AGENTS.md. The publishes below would not notice the Internalize attributes coming back
+    # without Binternal: ILC compiles the code that needs a missing assembly into a throw.
+    - name: Check that no dependency is internalized
+      run: |
+        if grep -rnE --include='*.csproj' --include='*.props' --exclude-dir=bin --exclude-dir=obj 'Internalize=|Binternal' .; then
+          exit 1
+        fi
+
+    - name: Install Native AOT prerequisites
+      run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+    # Publishing the probe compiles both libraries ahead of time, rooted whole, and fails on any
+    # trim or AOT warning. The net10.0 probe takes their net10.0 assemblies, the net8.0 one their
+    # net7.0 assemblies. The binaries are not run here: they talk to live YouTube.
+    - name: Publish the probe for net10.0
+      run: dotnet publish YoutubeDownloader.AotCompatibility --configuration Release -r linux-x64 -f net10.0
+
+    - name: Publish the probe for net8.0
+      run: dotnet publish YoutubeDownloader.AotCompatibility --configuration Release -r linux-x64 -f net8.0

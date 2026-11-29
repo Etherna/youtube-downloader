@@ -1,14 +1,14 @@
 # YoutubeExplode.Converter
 
-[![Version](https://img.shields.io/nuget/v/YoutubeExplode.Converter.svg)](https://nuget.org/packages/YoutubeExplode.Converter)
-[![Downloads](https://img.shields.io/nuget/dt/YoutubeExplode.Converter.svg)](https://nuget.org/packages/YoutubeExplode.Converter)
+[![Version](https://img.shields.io/nuget/v/Etherna.YoutubeDownloader.Converter.svg)](https://nuget.org/packages/Etherna.YoutubeDownloader.Converter)
+[![Downloads](https://img.shields.io/nuget/dt/Etherna.YoutubeDownloader.Converter.svg)](https://nuget.org/packages/Etherna.YoutubeDownloader.Converter)
 
 **YoutubeExplode.Converter** is an extension package for **YoutubeExplode** that provides the capability to download YouTube videos into a single file by fetching individual streams and muxing them.
 This package relies on [FFmpeg](https://ffmpeg.org) under the hood.
 
 ## Install
 
-- 📦 [NuGet](https://nuget.org/packages/YoutubeExplode.Converter): `dotnet add package YoutubeExplode.Converter`
+- 📦 [NuGet](https://nuget.org/packages/Etherna.YoutubeDownloader.Converter): `dotnet add package Etherna.YoutubeDownloader.Converter`
 
 > **Important**:
 > This package requires the [FFmpeg CLI](https://ffmpeg.org) to work, which can be downloaded [here](https://ffbinaries.com/downloads).

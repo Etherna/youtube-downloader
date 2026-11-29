@@ -11,7 +11,6 @@
     Width="720"
     Height="620"
     x:DataType="viewModels:MainViewModel"
-    Icon="/favicon.ico"
     Loaded="Window_OnLoaded"
     WindowStartupLocation="CenterScreen">
     <Window.DataContext>

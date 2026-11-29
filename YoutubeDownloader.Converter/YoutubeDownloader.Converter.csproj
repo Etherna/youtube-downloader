@@ -20,15 +20,14 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Binternal" PrivateAssets="all" />
-    <PackageReference Include="CliWrap" Internalize="true" PrivateAssets="all" />
+    <PackageReference Include="CliWrap" />
     <PackageReference Include="CSharpier.MsBuild" PrivateAssets="all" />
     <PackageReference Include="GitVersion.MsBuild">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="PolyShim" PrivateAssets="all" />
-    <PackageReference Include="PowerKit" Internalize="true" PrivateAssets="all" />
+    <PackageReference Include="PowerKit" />
     <PackageReference Include="Snek" PrivateAssets="all" />
   </ItemGroup>
 
@@ -38,6 +37,10 @@
 
   <ItemGroup>
     <None Include="..\LICENSE">
+      <Pack>True</Pack>
+      <PackagePath></PackagePath>
+    </None>
+    <None Include="Readme.md">
       <Pack>True</Pack>
       <PackagePath></PackagePath>
     </None>

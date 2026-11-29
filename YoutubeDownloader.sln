@@ -20,8 +20,11 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "YoutubeDownloader.Converter
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "YoutubeDownloader.Tests", "YoutubeDownloader.Tests\YoutubeDownloader.Tests.csproj", "{35931F1E-2B33-47BB-B3A3-B405EC13F2EE}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "YoutubeDownloader.AotCompatibility", "YoutubeDownloader.AotCompatibility\YoutubeDownloader.AotCompatibility.csproj", "{28A67122-8C27-4116-8223-382EA2FF2F37}"
+EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "workflows", "workflows", "{8A664B29-C9CC-4703-A30D-DC31C56A4801}"
 	ProjectSection(SolutionItems) = preProject
+		.github\workflows\aot-compatibility.yml = .github\workflows\aot-compatibility.yml
 		.github\workflows\nuget-stable-deploy.yml = .github\workflows\nuget-stable-deploy.yml
 	EndProjectSection
 EndProject
@@ -57,6 +60,10 @@ Global
 		{35931F1E-2B33-47BB-B3A3-B405EC13F2EE}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{35931F1E-2B33-47BB-B3A3-B405EC13F2EE}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{35931F1E-2B33-47BB-B3A3-B405EC13F2EE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{28A67122-8C27-4116-8223-382EA2FF2F37}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{28A67122-8C27-4116-8223-382EA2FF2F37}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{28A67122-8C27-4116-8223-382EA2FF2F37}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{28A67122-8C27-4116-8223-382EA2FF2F37}.Release|Any CPU.Build.0 = Release|Any CPU
 		{B5400F96-4C2B-4F7D-825A-7E07922E83DE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{B5400F96-4C2B-4F7D-825A-7E07922E83DE}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B5400F96-4C2B-4F7D-825A-7E07922E83DE}.Release|Any CPU.ActiveCfg = Release|Any CPU
@@ -74,6 +81,7 @@ Global
 		{935F85EC-5B73-4BFB-B802-56ACD20B2F59} = {CD9FCE3D-6EE6-4C14-89FE-93FB045C83D6}
 		{F39025C7-AB2B-48AD-AB9F-D715A8440F19} = {3E5FD1F9-8A5F-47B2-89A6-F61F757E1366}
 		{35931F1E-2B33-47BB-B3A3-B405EC13F2EE} = {3E5FD1F9-8A5F-47B2-89A6-F61F757E1366}
+		{28A67122-8C27-4116-8223-382EA2FF2F37} = {3E5FD1F9-8A5F-47B2-89A6-F61F757E1366}
 		{8A664B29-C9CC-4703-A30D-DC31C56A4801} = {2D3632A9-3DE4-4E64-AC3E-94810F2F55D0}
 		{B5400F96-4C2B-4F7D-825A-7E07922E83DE} = {B5D28432-E78A-4141-9ADF-8E8411CAEACD}
 		{39E356A0-1AD8-498A-AC99-F6C0389E0F19} = {B5D28432-E78A-4141-9ADF-8E8411CAEACD}
