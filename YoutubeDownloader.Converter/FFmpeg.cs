@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -8,14 +9,17 @@ using System.Threading;
 using System.Threading.Tasks;
 using CliWrap;
 using CliWrap.Exceptions;
-using YoutubeExplode.Converter.Utils.Extensions;
+using PowerKit.Extensions;
 
 namespace YoutubeExplode.Converter;
 
 // Ideally this should use named pipes and stream through stdout.
-// However, named pipes aren't well supported on non-Windows OS and
+// However, named pipes aren't well-supported on non-Windows OS and
 // stdout streaming only works with some specific formats.
-internal partial class FFmpeg(string filePath)
+internal partial class FFmpeg(
+    string filePath,
+    IReadOnlyDictionary<string, string?> environmentVariables
+)
 {
     public async ValueTask ExecuteAsync(
         string arguments,
@@ -36,6 +40,7 @@ internal partial class FFmpeg(string filePath)
         {
             await Cli.Wrap(filePath)
                 .WithArguments(arguments)
+                .WithEnvironmentVariables(environmentVariables)
                 .WithStandardErrorPipe(stdErrPipe)
                 .ExecuteAsync(cancellationToken);
         }
@@ -59,16 +64,13 @@ internal partial class FFmpeg
     public static string GetFilePath() =>
         // Try to find FFmpeg in the probe directory
         Directory
-            .EnumerateFiles(
-                AppDomain.CurrentDomain.BaseDirectory ?? Directory.GetCurrentDirectory()
-            )
-            .FirstOrDefault(
-                f =>
-                    string.Equals(
-                        Path.GetFileNameWithoutExtension(f),
-                        "ffmpeg",
-                        StringComparison.OrdinalIgnoreCase
-                    )
+            .EnumerateFiles(AppContext.BaseDirectory ?? Directory.GetCurrentDirectory())
+            .FirstOrDefault(f =>
+                string.Equals(
+                    Path.GetFileNameWithoutExtension(f),
+                    "ffmpeg",
+                    StringComparison.OrdinalIgnoreCase
+                )
             )
         // Otherwise fallback to just "ffmpeg" and hope it's on the PATH
         ?? "ffmpeg";

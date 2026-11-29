@@ -2,21 +2,19 @@ using System;
 using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
-using YoutubeExplode.Utils.Extensions;
+using PowerKit.Extensions;
 
 namespace YoutubeExplode.Channels;
 
 /// <summary>
 /// Represents a syntactically valid YouTube channel ID.
 /// </summary>
-public readonly partial struct ChannelId
+public readonly partial struct ChannelId(string value)
 {
     /// <summary>
     /// Raw ID value.
     /// </summary>
-    public string Value { get; }
-
-    private ChannelId(string value) => Value = value;
+    public string Value { get; } = value;
 
     /// <inheritdoc />
     public override string ToString() => Value;
@@ -55,7 +53,7 @@ public partial struct ChannelId
 
     /// <summary>
     /// Attempts to parse the specified string as a YouTube channel ID or URL.
-    /// Returns null in case of failure.
+    /// Returns <see langword="null" /> in case of failure.
     /// </summary>
     public static ChannelId? TryParse(string? channelIdOrUrl) =>
         TryNormalize(channelIdOrUrl)?.Pipe(id => new ChannelId(id));
@@ -81,21 +79,20 @@ public partial struct ChannelId
 public partial struct ChannelId : IEquatable<ChannelId>
 {
     /// <inheritdoc />
-    public bool Equals(ChannelId other) => StringComparer.Ordinal.Equals(Value, other.Value);
+    public bool Equals(ChannelId other) =>
+        string.Equals(Value, other.Value, StringComparison.Ordinal);
 
     /// <inheritdoc />
     public override bool Equals(object? obj) => obj is ChannelId other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(Value);
+    public override int GetHashCode() => Value.GetHashCode(StringComparison.Ordinal);
 
     /// <summary>
     /// Equality check.
     /// </summary>
     public static bool operator ==(ChannelId left, ChannelId right) => left.Equals(right);
 
-    /// <summary>
-    /// Equality check.
-    /// </summary>
+    /// <inheritdoc cref="operator ==(ChannelId, ChannelId)" />
     public static bool operator !=(ChannelId left, ChannelId right) => !(left == right);
 }

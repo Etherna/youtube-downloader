@@ -1,8 +1,10 @@
-﻿using System.IO;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using FluentAssertions;
+using PowerKit;
+using PowerKit.Extensions;
 using Xunit;
 using YoutubeExplode.Converter.Tests.Utils;
 using YoutubeExplode.Videos.Streams;
@@ -19,9 +21,9 @@ public class SubtitleSpecs : IAsyncLifetime
     public async Task I_can_download_a_video_as_a_single_mp4_file_with_subtitles()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        using var dir = TempDir.Create();
+        using var dir = TempDirectory.Create();
         var filePath = Path.Combine(dir.Path, "video.mp4");
 
         var streamManifest = await youtube.Videos.Streams.GetManifestAsync("NtQkz0aRDe8");
@@ -47,8 +49,7 @@ public class SubtitleSpecs : IAsyncLifetime
 
         foreach (var trackInfo in trackInfos)
         {
-            FileEx
-                .ContainsBytes(filePath, Encoding.ASCII.GetBytes(trackInfo.Language.Name))
+            File.Contains(filePath, Encoding.ASCII.GetBytes(trackInfo.Language.Name))
                 .Should()
                 .BeTrue();
         }
@@ -58,9 +59,9 @@ public class SubtitleSpecs : IAsyncLifetime
     public async Task I_can_download_a_video_as_a_single_webm_file_with_subtitles()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        using var dir = TempDir.Create();
+        using var dir = TempDirectory.Create();
         var filePath = Path.Combine(dir.Path, "video.webm");
 
         var streamManifest = await youtube.Videos.Streams.GetManifestAsync("NtQkz0aRDe8");
@@ -86,8 +87,7 @@ public class SubtitleSpecs : IAsyncLifetime
 
         foreach (var trackInfo in trackInfos)
         {
-            FileEx
-                .ContainsBytes(filePath, Encoding.ASCII.GetBytes(trackInfo.Language.Name))
+            File.Contains(filePath, Encoding.ASCII.GetBytes(trackInfo.Language.Name))
                 .Should()
                 .BeTrue();
         }

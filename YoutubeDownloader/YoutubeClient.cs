@@ -13,8 +13,41 @@ namespace YoutubeExplode;
 /// <summary>
 /// Client for interacting with YouTube.
 /// </summary>
-public class YoutubeClient : IYoutubeClient
+public class YoutubeClient : IYoutubeClient, IDisposable
 {
+    private readonly HttpClient _youtubeHttp;
+
+    /// <summary>
+    /// Initializes an instance of <see cref="YoutubeClient" />.
+    /// </summary>
+    public YoutubeClient(HttpClient http, IReadOnlyList<Cookie> initialCookies)
+    {
+        _youtubeHttp = new HttpClient(new YoutubeHttpHandler(http, initialCookies), true);
+
+        Videos = new VideoClient(_youtubeHttp);
+        Playlists = new PlaylistClient(_youtubeHttp);
+        Channels = new ChannelClient(_youtubeHttp);
+        Search = new SearchClient(_youtubeHttp);
+    }
+
+    /// <summary>
+    /// Initializes an instance of <see cref="YoutubeClient" />.
+    /// </summary>
+    public YoutubeClient(HttpClient http)
+        : this(http, []) { }
+
+    /// <summary>
+    /// Initializes an instance of <see cref="YoutubeClient" />.
+    /// </summary>
+    public YoutubeClient(IReadOnlyList<Cookie> initialCookies)
+        : this(Http.Client, initialCookies) { }
+
+    /// <summary>
+    /// Initializes an instance of <see cref="YoutubeClient" />.
+    /// </summary>
+    public YoutubeClient()
+        : this(Http.Client) { }
+
     /// <summary>
     /// Operations related to YouTube videos.
     /// </summary>
@@ -35,34 +68,6 @@ public class YoutubeClient : IYoutubeClient
     /// </summary>
     public SearchClient Search { get; }
 
-    /// <summary>
-    /// Initializes an instance of <see cref="YoutubeClient" />.
-    /// </summary>
-    public YoutubeClient(HttpClient http, IReadOnlyList<Cookie> initialCookies)
-    {
-        var youtubeHttp = new HttpClient(new YoutubeHttpHandler(http, initialCookies), true);
-
-        Videos = new VideoClient(youtubeHttp);
-        Playlists = new PlaylistClient(youtubeHttp);
-        Channels = new ChannelClient(youtubeHttp);
-        Search = new SearchClient(youtubeHttp);
-    }
-
-    /// <summary>
-    /// Initializes an instance of <see cref="YoutubeClient" />.
-    /// </summary>
-    public YoutubeClient(HttpClient http)
-        : this(http, Array.Empty<Cookie>()) { }
-
-    /// <summary>
-    /// Initializes an instance of <see cref="YoutubeClient" />.
-    /// </summary>
-    public YoutubeClient(IReadOnlyList<Cookie> initialCookies)
-        : this(Http.Client, initialCookies) { }
-
-    /// <summary>
-    /// Initializes an instance of <see cref="YoutubeClient" />.
-    /// </summary>
-    public YoutubeClient()
-        : this(Http.Client) { }
+    /// <inheritdoc />
+    public void Dispose() => _youtubeHttp.Dispose();
 }

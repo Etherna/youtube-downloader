@@ -8,7 +8,7 @@ namespace YoutubeExplode.Videos.Streams;
 public readonly partial struct Container(string name)
 {
     /// <summary>
-    /// Container name (e.g. mp4, webm, etc).
+    /// Container name (e.g., mp4, webm, etc).
     /// Can be used as file extension.
     /// </summary>
     public string Name { get; } = name;
@@ -64,21 +64,19 @@ public partial struct Container : IEquatable<Container>
 {
     /// <inheritdoc />
     public bool Equals(Container other) =>
-        StringComparer.OrdinalIgnoreCase.Equals(Name, other.Name);
+        string.Equals(Name, other.Name, StringComparison.OrdinalIgnoreCase);
 
     /// <inheritdoc />
     public override bool Equals(object? obj) => obj is Container other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Name);
+    public override int GetHashCode() => Name.GetHashCode(StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Equality check.
     /// </summary>
     public static bool operator ==(Container left, Container right) => left.Equals(right);
 
-    /// <summary>
-    /// Equality check.
-    /// </summary>
+    /// <inheritdoc cref="operator ==(Container, Container)" />
     public static bool operator !=(Container left, Container right) => !(left == right);
 }

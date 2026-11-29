@@ -3,11 +3,11 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using FluentAssertions;
+using PowerKit;
 using Xunit;
 using Xunit.Abstractions;
 using YoutubeExplode.Exceptions;
 using YoutubeExplode.Tests.TestData;
-using YoutubeExplode.Tests.Utils;
 using YoutubeExplode.Videos.Streams;
 
 namespace YoutubeExplode.Tests;
@@ -18,7 +18,7 @@ public class StreamSpecs(ITestOutputHelper testOutput)
     public async Task I_can_get_the_list_of_available_streams_of_a_video()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
         // Act
         var manifest = await youtube.Videos.Streams.GetManifestAsync(
@@ -31,21 +31,19 @@ public class StreamSpecs(ITestOutputHelper testOutput)
         manifest
             .GetVideoStreams()
             .Should()
-            .Contain(
-                s =>
-                    s.VideoQuality.MaxHeight == 2160
-                    && s.VideoQuality.Framerate == 60
-                    && s.VideoQuality.IsHighDefinition
+            .Contain(s =>
+                s.VideoQuality.MaxHeight == 2160
+                && s.VideoQuality.Framerate == 60
+                && s.VideoQuality.IsHighDefinition
             );
 
         manifest
             .GetVideoStreams()
             .Should()
-            .Contain(
-                s =>
-                    s.VideoQuality.MaxHeight == 1080
-                    && s.VideoQuality.Framerate == 60
-                    && s.VideoQuality.IsHighDefinition
+            .Contain(s =>
+                s.VideoQuality.MaxHeight == 1080
+                && s.VideoQuality.Framerate == 60
+                && s.VideoQuality.IsHighDefinition
             );
 
         manifest
@@ -59,22 +57,92 @@ public class StreamSpecs(ITestOutputHelper testOutput)
             .Contain(s => s.VideoQuality.MaxHeight == 144 && !s.VideoQuality.IsHighDefinition);
     }
 
+    [Fact]
+    public async Task I_can_get_the_list_of_available_streams_of_a_video_with_multiple_audio_languages()
+    {
+        // Arrange
+        using var youtube = new YoutubeClient();
+
+        // Act
+        var manifest = await youtube.Videos.Streams.GetManifestAsync(
+            VideoIds.WithMultipleAudioLanguages
+        );
+
+        // Assert
+        manifest.Streams.Should().NotBeEmpty();
+
+        manifest
+            .GetAudioStreams()
+            .Should()
+            .Contain(t =>
+                t.AudioLanguage != null
+                && t.AudioLanguage.Value.Code == "en-US"
+                && t.AudioLanguage.Value.Name == "English (US) original"
+                && t.IsAudioLanguageDefault == true
+            );
+
+        manifest
+            .GetAudioStreams()
+            .Should()
+            .Contain(t =>
+                t.AudioLanguage != null
+                && t.AudioLanguage.Value.Code == "fr-FR"
+                && t.AudioLanguage.Value.Name == "French (FR)"
+                && t.IsAudioLanguageDefault == false
+            );
+
+        manifest
+            .GetAudioStreams()
+            .Should()
+            .Contain(t =>
+                t.AudioLanguage != null
+                && t.AudioLanguage.Value.Code == "it"
+                && t.AudioLanguage.Value.Name == "Italian"
+                && t.IsAudioLanguageDefault == false
+            );
+
+        manifest
+            .GetAudioStreams()
+            .Should()
+            .Contain(t =>
+                t.AudioLanguage != null
+                && t.AudioLanguage.Value.Code == "pt-BR"
+                && t.AudioLanguage.Value.Name == "Portuguese (BR)"
+                && t.IsAudioLanguageDefault == false
+            );
+    }
+
+    [Fact]
+    public async Task I_can_get_the_list_of_available_streams_of_a_video_with_upscaled_streams()
+    {
+        // Arrange
+        using var youtube = new YoutubeClient();
+
+        // Act
+        var manifest = await youtube.Videos.Streams.GetManifestAsync(VideoIds.WithUpscaledStreams);
+
+        // Assert
+        manifest.Streams.Should().NotBeEmpty();
+        manifest.GetVideoStreams().Should().Contain(s => s.IsVideoUpscaled);
+        manifest.GetVideoStreams().Should().Contain(s => !s.IsVideoUpscaled);
+    }
+
     [Theory]
     [InlineData(VideoIds.Normal)]
     [InlineData(VideoIds.Unlisted)]
     [InlineData(VideoIds.EmbedRestrictedByYouTube)]
     [InlineData(VideoIds.EmbedRestrictedByAuthor)]
-    [InlineData(VideoIds.AgeRestrictedViolent)]
-    [InlineData(VideoIds.AgeRestrictedSexual)]
-    [InlineData(VideoIds.AgeRestrictedEmbedRestricted)]
+    [InlineData(VideoIds.ContentCheckViolent, Skip = "Needs n-signature deciphering to support")]
+    [InlineData(VideoIds.ContentCheckSexual, Skip = "Needs n-signature deciphering to support")]
+    [InlineData(VideoIds.ContentCheckSuicide)]
+    [InlineData(VideoIds.ForKids)]
     [InlineData(VideoIds.LiveStreamRecording)]
-    [InlineData(VideoIds.WithBrokenStreams)]
     [InlineData(VideoIds.WithOmnidirectionalStreams)]
     [InlineData(VideoIds.WithHighDynamicRangeStreams)]
     public async Task I_can_get_the_list_of_available_streams_of_any_playable_video(string videoId)
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
         // Act
         var manifest = await youtube.Videos.Streams.GetManifestAsync(videoId);
@@ -87,12 +155,14 @@ public class StreamSpecs(ITestOutputHelper testOutput)
     public async Task I_can_try_to_get_the_list_of_available_streams_of_a_video_and_get_an_error_if_it_is_paid()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        // Act & assert
-        var ex = await Assert.ThrowsAsync<VideoRequiresPurchaseException>(
-            async () => await youtube.Videos.Streams.GetManifestAsync(VideoIds.RequiresPurchase)
-        );
+        // Act
+        var act = async () =>
+            await youtube.Videos.Streams.GetManifestAsync(VideoIds.RequiresPurchase);
+
+        // Assert
+        var ex = (await act.Should().ThrowAsync<VideoRequiresPurchaseException>()).Which;
 
         ex.PreviewVideoId.Value.Should().NotBeNullOrWhiteSpace();
 
@@ -103,12 +173,13 @@ public class StreamSpecs(ITestOutputHelper testOutput)
     public async Task I_can_try_to_get_the_list_of_available_streams_of_a_video_and_get_an_error_if_it_is_private()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        // Act & assert
-        var ex = await Assert.ThrowsAsync<VideoUnavailableException>(
-            async () => await youtube.Videos.Streams.GetManifestAsync(VideoIds.Private)
-        );
+        // Act
+        var act = async () => await youtube.Videos.Streams.GetManifestAsync(VideoIds.Private);
+
+        // Assert
+        var ex = (await act.Should().ThrowAsync<VideoUnavailableException>()).Which;
 
         testOutput.WriteLine(ex.ToString());
     }
@@ -117,28 +188,28 @@ public class StreamSpecs(ITestOutputHelper testOutput)
     public async Task I_can_try_to_get_the_list_of_available_streams_of_a_video_and_get_an_error_if_it_does_not_exist()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        // Act & assert
-        var ex = await Assert.ThrowsAsync<VideoUnavailableException>(
-            async () => await youtube.Videos.Streams.GetManifestAsync(VideoIds.Deleted)
-        );
+        // Act
+        var act = async () => await youtube.Videos.Streams.GetManifestAsync(VideoIds.Deleted);
+
+        // Assert
+        var ex = (await act.Should().ThrowAsync<VideoUnavailableException>()).Which;
 
         testOutput.WriteLine(ex.ToString());
     }
 
     [Theory]
     [InlineData(VideoIds.Normal)]
-    [InlineData(VideoIds.AgeRestrictedViolent)]
-    [InlineData(VideoIds.AgeRestrictedSexual)]
+    [InlineData(VideoIds.ContentCheckViolent, Skip = "Needs n-signature deciphering to support")]
+    [InlineData(VideoIds.ContentCheckSexual, Skip = "Needs n-signature deciphering to support")]
     [InlineData(VideoIds.LiveStreamRecording)]
-    [InlineData(VideoIds.WithBrokenStreams)]
     [InlineData(VideoIds.WithOmnidirectionalStreams)]
     public async Task I_can_get_a_specific_stream_of_a_video(string videoId)
     {
         // Arrange
         using var buffer = MemoryPool<byte>.Shared.Rent(1024);
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
         // Act
         var manifest = await youtube.Videos.Streams.GetManifestAsync(videoId);
@@ -158,17 +229,17 @@ public class StreamSpecs(ITestOutputHelper testOutput)
     [InlineData(VideoIds.Unlisted)]
     [InlineData(VideoIds.EmbedRestrictedByYouTube)]
     [InlineData(VideoIds.EmbedRestrictedByAuthor)]
-    [InlineData(VideoIds.AgeRestrictedViolent)]
-    [InlineData(VideoIds.AgeRestrictedSexual)]
-    [InlineData(VideoIds.AgeRestrictedEmbedRestricted)]
+    [InlineData(VideoIds.ContentCheckViolent, Skip = "Needs n-signature deciphering to support")]
+    [InlineData(VideoIds.ContentCheckSexual, Skip = "Needs n-signature deciphering to support")]
+    [InlineData(VideoIds.ContentCheckSuicide)]
+    [InlineData(VideoIds.ForKids)]
     [InlineData(VideoIds.LiveStreamRecording)]
-    [InlineData(VideoIds.WithBrokenStreams)]
     [InlineData(VideoIds.WithOmnidirectionalStreams)]
     public async Task I_can_download_a_specific_stream_of_a_video(string videoId)
     {
         // Arrange
         using var file = TempFile.Create();
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
         // Act
         var manifest = await youtube.Videos.Streams.GetManifestAsync(videoId);
@@ -187,7 +258,7 @@ public class StreamSpecs(ITestOutputHelper testOutput)
     {
         // Arrange
         using var file = TempFile.Create();
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
         // Act
         var manifest = await youtube.Videos.Streams.GetManifestAsync(VideoIds.Normal);
@@ -206,7 +277,7 @@ public class StreamSpecs(ITestOutputHelper testOutput)
     {
         // Arrange
         using var file = TempFile.Create();
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
         // Act
         var manifest = await youtube.Videos.Streams.GetManifestAsync(VideoIds.Normal);
@@ -225,7 +296,7 @@ public class StreamSpecs(ITestOutputHelper testOutput)
     {
         // Arrange
         using var buffer = new MemoryStream();
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
         // Act
         var manifest = await youtube.Videos.Streams.GetManifestAsync(VideoIds.Normal);
@@ -243,7 +314,7 @@ public class StreamSpecs(ITestOutputHelper testOutput)
     public async Task I_can_get_the_HTTP_live_stream_URL_for_a_video()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
         // Act
         var url = await youtube.Videos.Streams.GetHttpLiveStreamUrlAsync(VideoIds.LiveStream);
@@ -256,27 +327,30 @@ public class StreamSpecs(ITestOutputHelper testOutput)
     public async Task I_can_try_to_get_the_HTTP_live_stream_URL_for_a_video_and_get_an_error_if_it_is_unplayable()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        // Act & assert
-        var ex = await Assert.ThrowsAsync<VideoUnplayableException>(
-            async () =>
-                await youtube.Videos.Streams.GetHttpLiveStreamUrlAsync(VideoIds.RequiresPurchase)
-        );
+        // Act
+        var act = async () =>
+            await youtube.Videos.Streams.GetHttpLiveStreamUrlAsync(VideoIds.RequiresPurchase);
+
+        // Assert
+        var ex = (await act.Should().ThrowAsync<VideoUnplayableException>()).Which;
 
         testOutput.WriteLine(ex.ToString());
     }
 
-    [Fact]
+    [Fact(Skip = "The iOS client returns HLS URLs even for non-live videos")]
     public async Task I_can_try_to_get_the_HTTP_live_stream_URL_for_a_video_and_get_an_error_if_it_is_not_live()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        // Act & assert
-        var ex = await Assert.ThrowsAsync<YoutubeExplodeException>(
-            async () => await youtube.Videos.Streams.GetHttpLiveStreamUrlAsync(VideoIds.Normal)
-        );
+        // Act
+        var act = async () =>
+            await youtube.Videos.Streams.GetHttpLiveStreamUrlAsync(VideoIds.Normal);
+
+        // Assert
+        var ex = (await act.Should().ThrowAsync<YoutubeExplodeException>()).Which;
 
         testOutput.WriteLine(ex.ToString());
     }

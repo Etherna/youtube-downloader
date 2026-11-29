@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -7,13 +7,14 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using PowerKit;
+using PowerKit.Extensions;
 using YoutubeExplode.Exceptions;
 using YoutubeExplode.Utils;
-using YoutubeExplode.Utils.Extensions;
 
 namespace YoutubeExplode;
 
-internal class YoutubeHttpHandler : ClientDelegatingHandler
+internal partial class YoutubeHttpHandler : ClientDelegatingHandler
 {
     private readonly CookieContainer _cookieContainer = new();
 
@@ -24,23 +25,24 @@ internal class YoutubeHttpHandler : ClientDelegatingHandler
     )
         : base(http, disposeClient)
     {
-        // Pre-fill cookies
-        foreach (var cookie in initialCookies)
-            _cookieContainer.Add(cookie);
-
         // Consent to the use of cookies on YouTube.
         // This is required to access some personalized content, such as mix playlists.
         // https://github.com/Tyrrrz/YoutubeExplode/issues/730
         // https://github.com/Tyrrrz/YoutubeExplode/issues/732
+        // https://github.com/Tyrrrz/YoutubeExplode/issues/907
+        // The cookie embeds the time at which consent was given and is invalidated after
+        // 13 months, so it needs to be generated with the current date instead of being hardcoded.
+        // https://policies.google.com/technologies/cookies/embedded
         _cookieContainer.Add(
-            new Cookie(
-                "SOCS",
-                "CAISNQgDEitib3FfaWRlbnRpdHlmcm9udGVuZHVpc2VydmVyXzIwMjMwODI5LjA3X3AxGgJlbiACGgYIgLC_pwY"
-            )
+            new Cookie("SOCS", GenerateConsentCookieValue(DateTimeOffset.UtcNow))
             {
-                Domain = "youtube.com"
+                Domain = "youtube.com",
             }
         );
+
+        // Add user-supplied cookies
+        foreach (var cookie in initialCookies)
+            _cookieContainer.Add(cookie);
     }
 
     private string? TryGenerateAuthHeaderValue(Uri uri)
@@ -49,8 +51,8 @@ internal class YoutubeHttpHandler : ClientDelegatingHandler
 
         var sessionId =
             cookies
-                .FirstOrDefault(
-                    c => string.Equals(c.Name, "__Secure-3PAPISID", StringComparison.Ordinal)
+                .FirstOrDefault(c =>
+                    string.Equals(c.Name, "__Secure-3PAPISID", StringComparison.Ordinal)
                 )
                 ?.Value
             ?? cookies
@@ -61,10 +63,10 @@ internal class YoutubeHttpHandler : ClientDelegatingHandler
             return null;
 
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        var domain = uri.GetDomain();
-
-        var token = $"{timestamp} {sessionId} {domain}";
-        var tokenHash = Hash.Compute(SHA1.Create(), Encoding.UTF8.GetBytes(token)).ToHex();
+        var token = $"{timestamp} {sessionId} {uri.Domain}";
+        var tokenHash = Convert.ToHexString(
+            HashAlgorithm.ComputeHash(SHA1.Create(), Encoding.UTF8.GetBytes(token))
+        );
 
         return $"SAPISIDHASH {timestamp}_{tokenHash}";
     }
@@ -102,7 +104,7 @@ internal class YoutubeHttpHandler : ClientDelegatingHandler
         // Set origin
         if (!request.Headers.Contains("Origin"))
         {
-            request.Headers.Add("Origin", request.RequestUri.GetDomain());
+            request.Headers.Add("Origin", request.RequestUri.Domain);
         }
 
         // Set user agent
@@ -196,5 +198,33 @@ internal class YoutubeHttpHandler : ClientDelegatingHandler
 
             return response;
         }
+    }
+}
+
+internal partial class YoutubeHttpHandler
+{
+    // Protobuf-encoded consent record: { 1: 2, 2: { 1: 3, 2: "813836352", 3: "en", 4: 1 }, 3: { 1: <timestamp> } }
+    private static string GenerateConsentCookieValue(DateTimeOffset timestamp)
+    {
+        var timestampMessage = new List<byte> { 0x08 };
+
+        Protobuf.WriteVarint(
+            timestampMessage,
+            // Round down to the start of the day (UTC), like the cookies issued by YouTube
+            (ulong)
+                new DateTimeOffset(timestamp.UtcDateTime.Date, TimeSpan.Zero).ToUnixTimeSeconds()
+        );
+
+        var buffer = new List<byte> { 0x08, 0x02, 0x12, 0x13, 0x08, 0x03, 0x12, 0x09 };
+        buffer.AddRange(Encoding.ASCII.GetBytes("813836352"));
+        buffer.AddRange([0x1A, 0x02, (byte)'e', (byte)'n', 0x20, 0x01]);
+        buffer.AddRange([0x1A, (byte)timestampMessage.Count]);
+        buffer.AddRange(timestampMessage);
+
+        return Convert
+            .ToBase64String(buffer.ToArray())
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
     }
 }

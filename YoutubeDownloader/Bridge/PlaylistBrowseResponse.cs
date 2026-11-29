@@ -1,10 +1,11 @@
-using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using JsonExtensions.Reading;
 using Lazy;
+using PowerKit.Extensions;
 using YoutubeExplode.Utils;
-using YoutubeExplode.Utils.Extensions;
 
 namespace YoutubeExplode.Bridge;
 
@@ -46,7 +47,14 @@ internal partial class PlaylistBrowseResponse(JsonElement content) : IPlaylistDa
             ?.EnumerateArrayOrNull()
             ?.Select(j => j.GetPropertyOrNull("text")?.GetStringOrNull())
             .WhereNotNull()
-            .ConcatToString();
+            .Pipe(string.Concat)
+        ?? SidebarPrimary
+            ?.GetPropertyOrNull("titleForm")
+            ?.GetPropertyOrNull("inlineFormRenderer")
+            ?.GetPropertyOrNull("formField")
+            ?.GetPropertyOrNull("textInputFormFieldRenderer")
+            ?.GetPropertyOrNull("value")
+            ?.GetStringOrNull();
 
     [Lazy]
     private JsonElement? AuthorDetails =>
@@ -64,7 +72,7 @@ internal partial class PlaylistBrowseResponse(JsonElement content) : IPlaylistDa
             ?.EnumerateArrayOrNull()
             ?.Select(j => j.GetPropertyOrNull("text")?.GetStringOrNull())
             .WhereNotNull()
-            .ConcatToString();
+            .Pipe(string.Concat);
 
     [Lazy]
     public string? ChannelId =>
@@ -86,7 +94,36 @@ internal partial class PlaylistBrowseResponse(JsonElement content) : IPlaylistDa
             ?.EnumerateArrayOrNull()
             ?.Select(j => j.GetPropertyOrNull("text")?.GetStringOrNull())
             .WhereNotNull()
-            .ConcatToString();
+            .Pipe(string.Concat)
+        ?? SidebarPrimary
+            ?.GetPropertyOrNull("descriptionForm")
+            ?.GetPropertyOrNull("inlineFormRenderer")
+            ?.GetPropertyOrNull("formField")
+            ?.GetPropertyOrNull("textInputFormFieldRenderer")
+            ?.GetPropertyOrNull("value")
+            ?.GetStringOrNull();
+
+    [Lazy]
+    public int? Count =>
+        SidebarPrimary
+            ?.GetPropertyOrNull("stats")
+            ?.EnumerateArrayOrNull()
+            ?.FirstOrNull()
+            ?.GetPropertyOrNull("runs")
+            ?.EnumerateArrayOrNull()
+            ?.FirstOrNull()
+            ?.GetPropertyOrNull("text")
+            ?.GetStringOrNull()
+            ?.Pipe(s => int.ParseOrNull(s, CultureInfo.InvariantCulture))
+        ?? SidebarPrimary
+            ?.GetPropertyOrNull("stats")
+            ?.EnumerateArrayOrNull()
+            ?.FirstOrNull()
+            ?.GetPropertyOrNull("simpleText")
+            ?.GetStringOrNull()
+            ?.Split(' ')
+            ?.FirstOrDefault()
+            ?.Pipe(s => int.ParseOrNull(s, CultureInfo.InvariantCulture));
 
     [Lazy]
     public IReadOnlyList<ThumbnailData> Thumbnails =>
@@ -106,7 +143,7 @@ internal partial class PlaylistBrowseResponse(JsonElement content) : IPlaylistDa
             ?.EnumerateArrayOrNull()
             ?.Select(j => new ThumbnailData(j))
             .ToArray()
-        ?? Array.Empty<ThumbnailData>();
+        ?? [];
 }
 
 internal partial class PlaylistBrowseResponse

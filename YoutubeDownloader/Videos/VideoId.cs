@@ -2,21 +2,19 @@ using System;
 using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
-using YoutubeExplode.Utils.Extensions;
+using PowerKit.Extensions;
 
 namespace YoutubeExplode.Videos;
 
 /// <summary>
 /// Represents a syntactically valid YouTube video ID.
 /// </summary>
-public readonly partial struct VideoId
+public readonly partial struct VideoId(string value)
 {
     /// <summary>
     /// Raw ID value.
     /// </summary>
-    public string Value { get; }
-
-    private VideoId(string value) => Value = value;
+    public string Value { get; } = value;
 
     /// <inheritdoc />
     public override string ToString() => Value;
@@ -29,6 +27,12 @@ public partial struct VideoId
 
     private static string? TryNormalize(string? videoIdOrUrl)
     {
+        static string? TryExtractId(string url, string pattern)
+        {
+            var id = Regex.Match(url, pattern).Groups[1].Value.Pipe(WebUtility.UrlDecode);
+            return !string.IsNullOrWhiteSpace(id) && IsValid(id) ? id : null;
+        }
+
         if (string.IsNullOrWhiteSpace(videoIdOrUrl))
             return null;
 
@@ -38,72 +42,30 @@ public partial struct VideoId
             return videoIdOrUrl;
 
         // Try to extract the ID from the URL
-        // https://www.youtube.com/watch?v=yIVRs6YSbOM
-        {
-            var id = Regex
-                .Match(videoIdOrUrl, @"youtube\..+?/watch.*?v=(.*?)(?:&|/|$)")
-                .Groups[1]
-                .Value.Pipe(WebUtility.UrlDecode);
-
-            if (!string.IsNullOrWhiteSpace(id) && IsValid(id))
-                return id;
-        }
-
-        // Try to extract the ID from the URL (shortened)
-        // https://youtu.be/yIVRs6YSbOM
-        {
-            var id = Regex
-                .Match(videoIdOrUrl, @"youtu\.be/(.*?)(?:\?|&|/|$)")
-                .Groups[1]
-                .Value.Pipe(WebUtility.UrlDecode);
-
-            if (!string.IsNullOrWhiteSpace(id) && IsValid(id))
-                return id;
-        }
-
-        // Try to extract the ID from the URL (embedded)
-        // https://www.youtube.com/embed/yIVRs6YSbOM
-        {
-            var id = Regex
-                .Match(videoIdOrUrl, @"youtube\..+?/embed/(.*?)(?:\?|&|/|$)")
-                .Groups[1]
-                .Value.Pipe(WebUtility.UrlDecode);
-
-            if (!string.IsNullOrWhiteSpace(id) && IsValid(id))
-                return id;
-        }
-
-        // Try to extract the ID from the URL (shorts clip)
-        // https://www.youtube.com/shorts/sKL1vjP0tIo
-        {
-            var id = Regex
-                .Match(videoIdOrUrl, @"youtube\..+?/shorts/(.*?)(?:\?|&|/|$)")
-                .Groups[1]
-                .Value.Pipe(WebUtility.UrlDecode);
-
-            if (!string.IsNullOrWhiteSpace(id) && IsValid(id))
-                return id;
-        }
-
-        // Try to extract the ID from the URL (livestream)
-        // https://www.youtube.com/live/jfKfPfyJRdk
-        {
-            var id = Regex
-                .Match(videoIdOrUrl, @"youtube\..+?/live/(.*?)(?:\?|&|/|$)")
-                .Groups[1]
-                .Value.Pipe(WebUtility.UrlDecode);
-
-            if (!string.IsNullOrWhiteSpace(id) && IsValid(id))
-                return id;
-        }
-
-        // Invalid input
-        return null;
+        return
+            // Regular video URL
+            // https://www.youtube.com/watch?v=yIVRs6YSbOM
+            TryExtractId(videoIdOrUrl, @"youtube\..+?/watch.*?v=(.*?)(?:&|/|$)")
+            // Short video URL (type 1)
+            // https://youtu.be/watch?v=Fcds0_MrgNU
+            ?? TryExtractId(videoIdOrUrl, @"youtu\.be/watch.*?v=(.*?)(?:\?|&|/|$)")
+            // Short video URL (type 2)
+            // https://youtu.be/yIVRs6YSbOM
+            ?? TryExtractId(videoIdOrUrl, @"youtu\.be/(.*?)(?:\?|&|/|$)")
+            // Embed URL
+            // https://www.youtube.com/embed/yIVRs6YSbOM
+            ?? TryExtractId(videoIdOrUrl, @"youtube\..+?/embed/(.*?)(?:\?|&|/|$)")
+            // Shorts URL
+            // https://www.youtube.com/shorts/sKL1vjP0tIo
+            ?? TryExtractId(videoIdOrUrl, @"youtube\..+?/shorts/(.*?)(?:\?|&|/|$)")
+            // Live URL
+            // https://www.youtube.com/live/jfKfPfyJRdk
+            ?? TryExtractId(videoIdOrUrl, @"youtube\..+?/live/(.*?)(?:\?|&|/|$)");
     }
 
     /// <summary>
     /// Attempts to parse the specified string as a video ID or URL.
-    /// Returns null in case of failure.
+    /// Returns <see langword="null" /> in case of failure.
     /// </summary>
     public static VideoId? TryParse(string? videoIdOrUrl) =>
         TryNormalize(videoIdOrUrl)?.Pipe(id => new VideoId(id));
@@ -130,21 +92,20 @@ public partial struct VideoId
 public partial struct VideoId : IEquatable<VideoId>
 {
     /// <inheritdoc />
-    public bool Equals(VideoId other) => StringComparer.Ordinal.Equals(Value, other.Value);
+    public bool Equals(VideoId other) =>
+        string.Equals(Value, other.Value, StringComparison.Ordinal);
 
     /// <inheritdoc />
     public override bool Equals(object? obj) => obj is VideoId other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(Value);
+    public override int GetHashCode() => Value.GetHashCode(StringComparison.Ordinal);
 
     /// <summary>
     /// Equality check.
     /// </summary>
     public static bool operator ==(VideoId left, VideoId right) => left.Equals(right);
 
-    /// <summary>
-    /// Equality check.
-    /// </summary>
+    /// <inheritdoc cref="operator ==(VideoId, VideoId)" />
     public static bool operator !=(VideoId left, VideoId right) => !(left == right);
 }

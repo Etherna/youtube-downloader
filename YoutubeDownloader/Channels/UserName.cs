@@ -2,21 +2,19 @@ using System;
 using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
-using YoutubeExplode.Utils.Extensions;
+using PowerKit.Extensions;
 
 namespace YoutubeExplode.Channels;
 
 /// <summary>
 /// Represents a syntactically valid YouTube user name.
 /// </summary>
-public readonly partial struct UserName
+public readonly partial struct UserName(string value)
 {
     /// <summary>
     /// Raw user name value.
     /// </summary>
-    public string Value { get; }
-
-    private UserName(string value) => Value = value;
+    public string Value { get; } = value;
 
     /// <inheritdoc />
     public override string ToString() => Value;
@@ -53,7 +51,7 @@ public partial struct UserName
 
     /// <summary>
     /// Attempts to parse the specified string as a YouTube user name or profile URL.
-    /// Returns null in case of failure.
+    /// Returns <see langword="null" /> in case of failure.
     /// </summary>
     public static UserName? TryParse(string? userNameOrUrl) =>
         TryNormalize(userNameOrUrl)?.Pipe(name => new UserName(name));
@@ -81,21 +79,20 @@ public partial struct UserName
 public partial struct UserName : IEquatable<UserName>
 {
     /// <inheritdoc />
-    public bool Equals(UserName other) => StringComparer.Ordinal.Equals(Value, other.Value);
+    public bool Equals(UserName other) =>
+        string.Equals(Value, other.Value, StringComparison.Ordinal);
 
     /// <inheritdoc />
     public override bool Equals(object? obj) => obj is UserName other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(Value);
+    public override int GetHashCode() => Value.GetHashCode(StringComparison.Ordinal);
 
     /// <summary>
     /// Equality check.
     /// </summary>
     public static bool operator ==(UserName left, UserName right) => left.Equals(right);
 
-    /// <summary>
-    /// Equality check.
-    /// </summary>
+    /// <inheritdoc cref="operator ==(UserName, UserName)" />
     public static bool operator !=(UserName left, UserName right) => !(left == right);
 }

@@ -28,20 +28,24 @@ For questions or problems please write an email to [info@etherna.io](mailto:info
 **YoutubeExplode** is a library that provides an interface to query metadata of YouTube videos, playlists and channels, as well as to resolve and download video streams and closed caption tracks.
 Behind a layer of abstraction, this library works by scraping raw page data and exploiting reverse-engineered internal endpoints.
 
-> 📝 Interested in the inner workings of this library?
-> See the [Reverse-Engineering YouTube](https://tyrrrz.me/blog/reverse-engineering-youtube-revisited) article.
-
 **Extension packages**:
 
-- [YoutubeExplode.Converter](YoutubeExplode.Converter) — provides an interface to download and convert videos using FFmpeg
+- 📦 [Etherna.YoutubeDownloader.Converter](https://github.com/Etherna/youtube-downloader/tree/main/YoutubeDownloader.Converter) — provides an interface to download and convert videos using FFmpeg
+
+**Related reading material**:
+
+- 📝 [Reverse-Engineering YouTube: Revisited](https://tyrrrz.me/blog/reverse-engineering-youtube-revisited)
 
 ## Install
 
-- 📦 [NuGet](https://nuget.org/packages/YoutubeExplode): `dotnet add package YoutubeExplode`
+- 📦 [NuGet](https://nuget.org/packages/Etherna.YoutubeDownloader): `dotnet add package Etherna.YoutubeDownloader`
+
+> [!TIP]
+> You can use [**Binternal**](https://github.com/Tyrrrz/Binternal) to internalize this library if you prefer to avoid taking an external dependency.
 
 ## Screenshots
 
-![demo](.assets/demo.png)
+![demo](https://raw.githubusercontent.com/Etherna/youtube-downloader/main/.assets/demo.png)
 
 ## Usage
 
@@ -57,7 +61,7 @@ To retrieve the metadata associated with a YouTube video, call `Videos.GetAsync(
 ```csharp
 using YoutubeExplode;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 
 // You can specify either the video URL or its ID
 var videoUrl = "https://youtube.com/watch?v=u_yIGGhubZs";
@@ -73,21 +77,25 @@ var duration = video.Duration; // 00:07:20
 Every YouTube video has a number of streams available, differing in containers, video quality, bitrate, framerate, and other parameters.
 Additionally, the streams are further divided into 3 categories based on their content:
 
-- Muxed streams — contain both video and audio
+- ~~Muxed streams — contain both video and audio~~ (no longer provided by YouTube)
 - Audio-only streams — contain only audio
 - Video-only streams — contain only video
 
-> **Warning**:
+> [!WARNING]
 > Muxed streams contain both audio and video, but these streams are limited in quality (up to 720p30).
 > To download the video in the highest available quality, you will need to resolve the best audio-only and video-only streams separately and then mux them together.
-> The muxing process can be performed using FFmpeg with the help of the [**YoutubeExplode.Converter**](YoutubeExplode.Converter) package.
+> The muxing process can be performed using FFmpeg with the help of the [**Etherna.YoutubeDownloader.Converter**](https://github.com/Etherna/youtube-downloader/tree/main/YoutubeDownloader.Converter) package.
+
+> [!WARNING]
+> Muxed streams are deprecated by YouTube and are not guaranteed to be available for every video.
+> If possible, avoid relying on them too much and instead perform muxing manually using the provided audio-only and video-only streams.
 
 You can request the manifest that lists all available streams for a particular video by calling `Videos.Streams.GetManifestAsync(...)`:
 
 ```csharp
 using YoutubeExplode;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 
 var videoUrl = "https://youtube.com/watch?v=u_yIGGhubZs";
 var streamManifest = await youtube.Videos.Streams.GetManifestAsync(videoUrl);
@@ -101,13 +109,10 @@ using YoutubeExplode.Videos.Streams;
 
 // ...
 
-// Get highest quality muxed stream
-var streamInfo = streamManifest.GetMuxedStreams().GetWithHighestVideoQuality();
-
-// ...or highest bitrate audio-only stream
+// Get the highest bitrate audio-only stream
 var streamInfo = streamManifest.GetAudioOnlyStreams().GetWithHighestBitrate();
 
-// ...or highest quality MP4 video-only stream
+// ...or the highest quality MP4 video-only stream
 var streamInfo = streamManifest
     .GetVideoOnlyStreams()
     .Where(s => s.Container == Container.Mp4)
@@ -126,7 +131,7 @@ var stream = await youtube.Videos.Streams.GetAsync(streamInfo);
 await youtube.Videos.Streams.DownloadAsync(streamInfo, $"video.{streamInfo.Container}");
 ```
 
-> **Warning**:
+> [!WARNING]
 > While the `Url` property in the stream metadata can be used to access the underlying content, you need a series of carefully crafted HTTP requests in order to do so.
 > It's highly recommended to use `Videos.Streams.GetAsync(...)` or `Videos.Streams.DownloadAsync(...)` instead, as they will perform all the heavy lifting for you.
 
@@ -138,7 +143,7 @@ To get the list of available closed caption tracks, call `Videos.ClosedCaptions.
 ```csharp
 using YoutubeExplode;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 
 var videoUrl = "https://youtube.com/watch?v=u_yIGGhubZs";
 var trackManifest = await youtube.Videos.ClosedCaptions.GetManifestAsync(videoUrl);
@@ -182,7 +187,7 @@ You can get the metadata associated with a YouTube playlist by calling the `Play
 ```csharp
 using YoutubeExplode;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 
 var playlistUrl = "https://youtube.com/playlist?list=PLa1F2ddGya_-UvuAqHAksYnB0qL9yWDO6";
 var playlist = await youtube.Playlists.GetAsync(playlistUrl);
@@ -199,7 +204,7 @@ To get the videos included in a playlist, call `Playlists.GetVideosAsync(...)`:
 using YoutubeExplode;
 using YoutubeExplode.Common;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 var playlistUrl = "https://youtube.com/playlist?list=PLa1F2ddGya_-UvuAqHAksYnB0qL9yWDO6";
 
 // Get all playlist videos
@@ -214,7 +219,7 @@ You can also enumerate the videos iteratively without waiting for the whole list
 ```csharp
 using YoutubeExplode;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 var playlistUrl = "https://youtube.com/playlist?list=PLa1F2ddGya_-UvuAqHAksYnB0qL9yWDO6";
 
 await foreach (var video in youtube.Playlists.GetVideosAsync(playlistUrl))
@@ -229,7 +234,7 @@ If you need precise control over how many requests you send to YouTube, use `Pla
 ```csharp
 using YoutubeExplode;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 var playlistUrl = "https://youtube.com/playlist?list=PLa1F2ddGya_-UvuAqHAksYnB0qL9yWDO6";
 
 // Each batch corresponds to one request
@@ -243,7 +248,7 @@ await foreach (var batch in youtube.Playlists.GetVideoBatchesAsync(playlistUrl))
 }
 ```
 
-> **Note**:
+> [!NOTE]
 > You can craft playlist IDs to fetch special auto-generated playlists, such as music mixes, popular channel uploads, liked videos, and more.
 > See [this reference](https://wiki.archiveteam.org/index.php/YouTube/Technical_details#Playlists) for more information.
 
@@ -256,7 +261,7 @@ You can get the metadata associated with a YouTube channel by calling the `Chann
 ```csharp
 using YoutubeExplode;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 
 var channelUrl = "https://youtube.com/channel/UCSMOQeBJ2RAnuFungnQOxLg";
 var channel = await youtube.Channels.GetAsync(channelUrl);
@@ -269,7 +274,7 @@ You can also get the channel metadata by username or profile URL with `Channels.
 ```csharp
 using YoutubeExplode;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 
 var channelUrl = "https://youtube.com/user/BlenderFoundation";
 var channel = await youtube.Channels.GetByUserAsync(channelUrl);
@@ -282,7 +287,7 @@ To get the channel metadata by slug or legacy custom URL, use `Channels.GetBySlu
 ```csharp
 using YoutubeExplode;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 
 var channelUrl = "https://youtube.com/c/BlenderFoundation";
 var channel = await youtube.Channels.GetBySlugAsync(channelUrl);
@@ -295,12 +300,12 @@ To get the channel metadata by handle or custom URL, use `Channels.GetByHandleAs
 ```csharp
 using YoutubeExplode;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 
-var channelUrl = "https://youtube.com/@BeauMiles";
+var channelUrl = "https://youtube.com/@BlenderOfficial";
 var channel = await youtube.Channels.GetByHandleAsync(channelUrl);
 
-var id = channel.Id; // "UCm325cMiw9B15xl22_gr6Dw"
+var id = channel.Id; // "UCSMOQeBJ2RAnuFungnQOxLg"
 ```
 
 #### Retrieving channel uploads
@@ -311,7 +316,7 @@ To get the list of videos uploaded by a channel, call `Channels.GetUploadsAsync(
 using YoutubeExplode;
 using YoutubeExplode.Common;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 var channelUrl = "https://youtube.com/channel/UCSMOQeBJ2RAnuFungnQOxLg";
 
 var videos = await youtube.Channels.GetUploadsAsync(channelUrl);
@@ -325,7 +330,7 @@ Each search result may represent either a video, a playlist, or a channel, so yo
 ```csharp
 using YoutubeExplode;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 
 await foreach (var result in youtube.Search.GetResultsAsync("blender tutorials"))
 {
@@ -361,7 +366,7 @@ To limit the results to a specific type, use `Search.GetVideosAsync(...)`, `Sear
 using YoutubeExplode;
 using YoutubeExplode.Common;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 
 var videos = await youtube.Search.GetVideosAsync("blender tutorials");
 var playlists = await youtube.Search.GetPlaylistsAsync("blender tutorials");
@@ -373,7 +378,7 @@ Similarly to playlists, you can also enumerate results in batches by calling `Se
 ```csharp
 using YoutubeExplode;
 
-var youtube = new YoutubeClient();
+using var youtube = new YoutubeClient();
 
 // Each batch corresponds to one request
 await foreach (var batch in youtube.Search.GetResultBatchesAsync("blender tutorials"))
@@ -411,7 +416,7 @@ using YoutubeExplode;
 var cookies = ...;
 
 // Cookie collection must be of type IReadOnlyList<System.Net.Cookie>
-var youtube = new YoutubeClient(cookies);
+using var youtube = new YoutubeClient(cookies);
 ```
 
 In order to actually perform the authentication, you can use an embedded browser such as [WebView](https://nuget.org/packages/Microsoft.Web.WebView2) to navigate the user to the [YouTube login page](https://accounts.google.com/ServiceLogin?continue=https%3A%2F%2Fwww.youtube.com), let them log in, and then extract the cookies from the browser.

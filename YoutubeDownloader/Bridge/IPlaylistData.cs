@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
 namespace YoutubeExplode.Bridge;
 
@@ -11,6 +11,8 @@ internal interface IPlaylistData
     string? ChannelId { get; }
 
     string? Description { get; }
+
+    int? Count { get; }
 
     IReadOnlyList<ThumbnailData> Thumbnails { get; }
 }

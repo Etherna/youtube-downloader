@@ -1,11 +1,12 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Lazy;
+using PowerKit.Extensions;
 using YoutubeExplode.Utils;
-using YoutubeExplode.Utils.Extensions;
 
 namespace YoutubeExplode.Bridge;
 
@@ -20,13 +21,11 @@ internal partial class DashManifest(XElement content)
             .Where(x => x.Attribute("id")?.Value.All(char.IsDigit) == true)
             // Skip segmented streams
             // https://github.com/Tyrrrz/YoutubeExplode/issues/159
-            .Where(
-                x =>
-                    x.Descendants("Initialization")
-                        .FirstOrDefault()
-                        ?.Attribute("sourceURL")
-                        ?.Value
-                        .Contains("sq/") != true
+            .Where(x =>
+                x.Descendants("Initialization")
+                    .FirstOrDefault()
+                    ?.Attribute("sourceURL")
+                    ?.Value.Contains("sq/") != true
             )
             // Skip streams without codecs
             .Where(x => !string.IsNullOrWhiteSpace(x.Attribute("codecs")?.Value))
@@ -55,14 +54,15 @@ internal partial class DashManifest
             (long?)content.Attribute("contentLength")
             ?? Url?.Pipe(s => Regex.Match(s, @"[/\?]clen[/=](\d+)").Groups[1].Value)
                 .NullIfWhiteSpace()
-                ?.ParseLongOrNull();
+                ?.Pipe(s => long.ParseOrNull(s, CultureInfo.InvariantCulture));
 
         [Lazy]
         public long? Bitrate => (long?)content.Attribute("bandwidth");
 
         [Lazy]
         public string? Container =>
-            Url?.Pipe(s => Regex.Match(s, @"mime[/=]\w*%2F([\w\d]*)").Groups[1].Value)
+            Url
+                ?.Pipe(s => Regex.Match(s, @"mime[/=]\w*%2F([\w\d]*)").Groups[1].Value)
                 .Pipe(WebUtility.UrlDecode);
 
         [Lazy]
@@ -70,6 +70,12 @@ internal partial class DashManifest
 
         [Lazy]
         public string? AudioCodec => IsAudioOnly ? (string?)content.Attribute("codecs") : null;
+
+        public string? AudioLanguageCode => null;
+
+        public string? AudioLanguageName => null;
+
+        public bool? IsAudioLanguageDefault => null;
 
         [Lazy]
         public string? VideoCodec => IsAudioOnly ? null : (string?)content.Attribute("codecs");
@@ -81,6 +87,8 @@ internal partial class DashManifest
 
         [Lazy]
         public int? VideoHeight => (int?)content.Attribute("height");
+
+        public bool IsVideoUpscaled => false;
 
         [Lazy]
         public int? VideoFramerate => (int?)content.Attribute("frameRate");

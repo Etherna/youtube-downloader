@@ -1,9 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using JsonExtensions.Reading;
 using Lazy;
-using YoutubeExplode.Utils.Extensions;
+using PowerKit.Extensions;
 
 namespace YoutubeExplode.Bridge;
 
@@ -29,7 +31,7 @@ internal class PlaylistVideoData(JsonElement content)
             ?.EnumerateArrayOrNull()
             ?.Select(j => j.GetPropertyOrNull("text")?.GetStringOrNull())
             .WhereNotNull()
-            .ConcatToString();
+            .Pipe(string.Concat);
 
     [Lazy]
     private JsonElement? AuthorDetails =>
@@ -53,6 +55,27 @@ internal class PlaylistVideoData(JsonElement content)
             ?.GetPropertyOrNull("navigationEndpoint")
             ?.GetPropertyOrNull("browseEndpoint")
             ?.GetPropertyOrNull("browseId")
+            ?.GetStringOrNull()
+        // Some videos have multiple authors. Our current data model does not support that, so we only
+        // extract the first one, since it's the channel that actually uploaded the video.
+        ?? AuthorDetails
+            ?.GetPropertyOrNull("navigationEndpoint")
+            ?.GetPropertyOrNull("showDialogCommand")
+            ?.GetPropertyOrNull("panelLoadingStrategy")
+            ?.GetPropertyOrNull("inlineContent")
+            ?.GetPropertyOrNull("dialogViewModel")
+            ?.GetPropertyOrNull("customContent")
+            ?.GetPropertyOrNull("listViewModel")
+            ?.GetPropertyOrNull("listItems")
+            ?.EnumerateArrayOrNull()
+            ?.FirstOrNull()
+            ?.GetPropertyOrNull("listItemViewModel")
+            ?.GetPropertyOrNull("rendererContext")
+            ?.GetPropertyOrNull("commandContext")
+            ?.GetPropertyOrNull("onTap")
+            ?.GetPropertyOrNull("innertubeCommand")
+            ?.GetPropertyOrNull("browseEndpoint")
+            ?.GetPropertyOrNull("browseId")
             ?.GetStringOrNull();
 
     [Lazy]
@@ -60,21 +83,39 @@ internal class PlaylistVideoData(JsonElement content)
         content
             .GetPropertyOrNull("lengthSeconds")
             ?.GetStringOrNull()
-            ?.ParseDoubleOrNull()
+            ?.Pipe(s => double.ParseOrNull(s, CultureInfo.InvariantCulture))
             ?.Pipe(TimeSpan.FromSeconds)
         ?? content
             .GetPropertyOrNull("lengthText")
             ?.GetPropertyOrNull("simpleText")
             ?.GetStringOrNull()
-            ?.ParseTimeSpanOrNull([@"m\:ss", @"mm\:ss", @"h\:mm\:ss", @"hh\:mm\:ss"])
+            ?.Pipe(s =>
+                TimeSpan.TryParseExact(
+                    s,
+                    [@"m\:ss", @"mm\:ss", @"h\:mm\:ss", @"hh\:mm\:ss"],
+                    CultureInfo.InvariantCulture,
+                    out var result
+                )
+                    ? result
+                    : (TimeSpan?)null
+            )
         ?? content
             .GetPropertyOrNull("lengthText")
             ?.GetPropertyOrNull("runs")
             ?.EnumerateArrayOrNull()
             ?.Select(j => j.GetPropertyOrNull("text")?.GetStringOrNull())
             .WhereNotNull()
-            .ConcatToString()
-            .ParseTimeSpanOrNull([@"m\:ss", @"mm\:ss", @"h\:mm\:ss", @"hh\:mm\:ss"]);
+            .Pipe(string.Concat)
+            ?.Pipe(s =>
+                TimeSpan.TryParseExact(
+                    s,
+                    [@"m\:ss", @"mm\:ss", @"h\:mm\:ss", @"hh\:mm\:ss"],
+                    CultureInfo.InvariantCulture,
+                    out var result
+                )
+                    ? result
+                    : (TimeSpan?)null
+            );
 
     [Lazy]
     public IReadOnlyList<ThumbnailData> Thumbnails =>
@@ -83,5 +124,6 @@ internal class PlaylistVideoData(JsonElement content)
             ?.GetPropertyOrNull("thumbnails")
             ?.EnumerateArrayOrNull()
             ?.Select(j => new ThumbnailData(j))
-            .ToArray() ?? Array.Empty<ThumbnailData>();
+            .ToArray()
+        ?? [];
 }

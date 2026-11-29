@@ -1,10 +1,12 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Gress;
+using PowerKit;
+using PowerKit.Extensions;
 using Xunit;
 using Xunit.Abstractions;
 using YoutubeExplode.Converter.Tests.Utils;
@@ -22,9 +24,9 @@ public class GeneralSpecs(ITestOutputHelper testOutput) : IAsyncLifetime
     public async Task I_can_download_a_video_as_a_single_mp4_file()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        using var dir = TempDir.Create();
+        using var dir = TempDirectory.Create();
         var filePath = Path.Combine(dir.Path, "video.mp4");
 
         // Act
@@ -38,9 +40,9 @@ public class GeneralSpecs(ITestOutputHelper testOutput) : IAsyncLifetime
     public async Task I_can_download_a_video_as_a_single_webm_file()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        using var dir = TempDir.Create();
+        using var dir = TempDirectory.Create();
         var filePath = Path.Combine(dir.Path, "video.webm");
 
         // Act
@@ -54,9 +56,9 @@ public class GeneralSpecs(ITestOutputHelper testOutput) : IAsyncLifetime
     public async Task I_can_download_a_video_as_a_single_mp3_file()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        using var dir = TempDir.Create();
+        using var dir = TempDirectory.Create();
         var filePath = Path.Combine(dir.Path, "video.mp3");
 
         // Act
@@ -70,9 +72,9 @@ public class GeneralSpecs(ITestOutputHelper testOutput) : IAsyncLifetime
     public async Task I_can_download_a_video_as_a_single_ogg_file()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        using var dir = TempDir.Create();
+        using var dir = TempDirectory.Create();
         var filePath = Path.Combine(dir.Path, "video.ogg");
 
         // Act
@@ -86,13 +88,13 @@ public class GeneralSpecs(ITestOutputHelper testOutput) : IAsyncLifetime
     public async Task I_can_download_a_video_as_a_single_mp4_file_with_multiple_streams()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        using var dir = TempDir.Create();
+        using var dir = TempDirectory.Create();
         var filePath = Path.Combine(dir.Path, "video.mp4");
 
         // Act
-        var manifest = await youtube.Videos.Streams.GetManifestAsync("9bZkp7q19f0");
+        var manifest = await youtube.Videos.Streams.GetManifestAsync("ngqcjXfggHQ");
 
         var audioStreamInfos = manifest
             .GetAudioOnlyStreams()
@@ -117,10 +119,22 @@ public class GeneralSpecs(ITestOutputHelper testOutput) : IAsyncLifetime
         // Assert
         MediaFormat.IsMp4File(filePath).Should().BeTrue();
 
+        foreach (var streamInfo in audioStreamInfos)
+        {
+            if (streamInfo.AudioLanguage is not null)
+            {
+                File.Contains(
+                        filePath,
+                        Encoding.ASCII.GetBytes(streamInfo.AudioLanguage.Value.Name)
+                    )
+                    .Should()
+                    .BeTrue();
+            }
+        }
+
         foreach (var streamInfo in videoStreamInfos)
         {
-            FileEx
-                .ContainsBytes(filePath, Encoding.ASCII.GetBytes(streamInfo.VideoQuality.Label))
+            File.Contains(filePath, Encoding.ASCII.GetBytes(streamInfo.VideoQuality.Label))
                 .Should()
                 .BeTrue();
         }
@@ -130,13 +144,13 @@ public class GeneralSpecs(ITestOutputHelper testOutput) : IAsyncLifetime
     public async Task I_can_download_a_video_as_a_single_webm_file_with_multiple_streams()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        using var dir = TempDir.Create();
+        using var dir = TempDirectory.Create();
         var filePath = Path.Combine(dir.Path, "video.webm");
 
         // Act
-        var manifest = await youtube.Videos.Streams.GetManifestAsync("9bZkp7q19f0");
+        var manifest = await youtube.Videos.Streams.GetManifestAsync("ngqcjXfggHQ");
 
         var audioStreamInfos = manifest
             .GetAudioOnlyStreams()
@@ -161,22 +175,34 @@ public class GeneralSpecs(ITestOutputHelper testOutput) : IAsyncLifetime
         // Assert
         MediaFormat.IsWebMFile(filePath).Should().BeTrue();
 
+        foreach (var streamInfo in audioStreamInfos)
+        {
+            if (streamInfo.AudioLanguage is not null)
+            {
+                File.Contains(
+                        filePath,
+                        Encoding.ASCII.GetBytes(streamInfo.AudioLanguage.Value.Name)
+                    )
+                    .Should()
+                    .BeTrue();
+            }
+        }
+
         foreach (var streamInfo in videoStreamInfos)
         {
-            FileEx
-                .ContainsBytes(filePath, Encoding.ASCII.GetBytes(streamInfo.VideoQuality.Label))
+            File.Contains(filePath, Encoding.ASCII.GetBytes(streamInfo.VideoQuality.Label))
                 .Should()
                 .BeTrue();
         }
     }
 
     [Fact]
-    public async Task I_can_download_a_video_using_custom_conversion_settings()
+    public async Task I_can_download_a_video_with_custom_conversion_settings()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        using var dir = TempDir.Create();
+        using var dir = TempDirectory.Create();
         var filePath = Path.Combine(dir.Path, "video.mp3");
 
         // Act
@@ -197,23 +223,24 @@ public class GeneralSpecs(ITestOutputHelper testOutput) : IAsyncLifetime
     public async Task I_can_try_to_download_a_video_and_get_an_error_if_the_conversion_settings_are_invalid()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        using var dir = TempDir.Create();
+        using var dir = TempDirectory.Create();
         var filePath = Path.Combine(dir.Path, "video.mp4");
 
-        // Act & assert
-        var ex = await Assert.ThrowsAnyAsync<Exception>(
-            async () =>
-                await youtube.Videos.DownloadAsync(
-                    "9bZkp7q19f0",
-                    filePath,
-                    o =>
-                        o.SetFFmpegPath(FFmpeg.FilePath)
-                            .SetContainer("invalid_format")
-                            .SetPreset(ConversionPreset.UltraFast)
-                )
-        );
+        // Act
+        var act = async () =>
+            await youtube.Videos.DownloadAsync(
+                "9bZkp7q19f0",
+                filePath,
+                o =>
+                    o.SetFFmpegPath(FFmpeg.FilePath)
+                        .SetContainer("invalid_format")
+                        .SetPreset(ConversionPreset.UltraFast)
+            );
+
+        // Assert
+        var ex = (await act.Should().ThrowAsync<Exception>()).Which;
 
         Directory.EnumerateFiles(dir.Path, "*", SearchOption.AllDirectories).Should().BeEmpty();
 
@@ -224,9 +251,9 @@ public class GeneralSpecs(ITestOutputHelper testOutput) : IAsyncLifetime
     public async Task I_can_download_a_video_while_tracking_progress()
     {
         // Arrange
-        var youtube = new YoutubeClient();
+        using var youtube = new YoutubeClient();
 
-        using var dir = TempDir.Create();
+        using var dir = TempDirectory.Create();
         var filePath = Path.Combine(dir.Path, "video.mp3");
 
         var progress = new ProgressCollector<double>();

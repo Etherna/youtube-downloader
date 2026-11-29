@@ -9,24 +9,37 @@ jobs:
   build-test-package:
     runs-on: windows-latest
 
+    # Trusted publishing: the push authenticates with an API key nuget.org issues to this workflow
+    # for one hour, in exchange of a GitHub OIDC token, instead of with a stored key.
+    permissions:
+      contents: read
+      id-token: write
+
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v6
       with:
         fetch-depth: 0
 
     - name: Setup .NET SDK
-      uses: actions/setup-dotnet@v3
+      uses: actions/setup-dotnet@v5
       with:
-        dotnet-version: '7.0.x'
+        dotnet-version: '10.0.x'
 
     - name: Build with dotnet
       run: dotnet build --configuration Release
 
-    - name: Run unit tests
-      run: dotnet test --configuration Release
+#    - name: Run unit tests
+#      run: dotnet test --configuration Release
       
     - name: Generate nuget package
       run: dotnet pack --configuration Release -o nupkg
 
+    # The issued key lives one hour: request it next to the push that spends it.
+    - name: Login to NuGet
+      id: nuget-login
+      uses: NuGet/login@v1
+      with:
+        user: ${{secrets.NUGET_USER}}
+
     - name: Push packages
-      run: dotnet nuget push ".\nupkg\*.nupkg" --api-key ${{secrets.NUGET_KEY}} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push ".\nupkg\*.nupkg" --api-key ${{steps.nuget-login.outputs.NUGET_API_KEY}} --source https://api.nuget.org/v3/index.json

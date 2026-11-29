@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using YoutubeExplode.Common;
+using YoutubeExplode.Videos.ClosedCaptions;
 
 namespace YoutubeExplode.Videos.Streams;
 
@@ -12,11 +13,44 @@ public class MuxedStreamInfo(
     FileSize size,
     Bitrate bitrate,
     string audioCodec,
+    Language? audioLanguage,
+    bool? isAudioLanguageDefault,
     string videoCodec,
     VideoQuality videoQuality,
-    Resolution videoResolution
+    Resolution videoResolution,
+    bool isVideoUpscaled
 ) : IAudioStreamInfo, IVideoStreamInfo
 {
+    /// <summary>
+    /// Initializes an instance of <see cref="MuxedStreamInfo" />.
+    /// </summary>
+    // Backwards-compatible overload without isVideoUpscaled
+    public MuxedStreamInfo(
+        string url,
+        Container container,
+        FileSize size,
+        Bitrate bitrate,
+        string audioCodec,
+        Language? audioLanguage,
+        bool? isAudioLanguageDefault,
+        string videoCodec,
+        VideoQuality videoQuality,
+        Resolution videoResolution
+    )
+        : this(
+            url,
+            container,
+            size,
+            bitrate,
+            audioCodec,
+            audioLanguage,
+            isAudioLanguageDefault,
+            videoCodec,
+            videoQuality,
+            videoResolution,
+            false
+        ) { }
+
     /// <inheritdoc />
     public string Url { get; } = url;
 
@@ -33,6 +67,12 @@ public class MuxedStreamInfo(
     public string AudioCodec { get; } = audioCodec;
 
     /// <inheritdoc />
+    public Language? AudioLanguage { get; } = audioLanguage;
+
+    /// <inheritdoc />
+    public bool? IsAudioLanguageDefault { get; } = isAudioLanguageDefault;
+
+    /// <inheritdoc />
     public string VideoCodec { get; } = videoCodec;
 
     /// <inheritdoc />
@@ -40,6 +80,9 @@ public class MuxedStreamInfo(
 
     /// <inheritdoc />
     public Resolution VideoResolution { get; } = videoResolution;
+
+    /// <inheritdoc />
+    public bool IsVideoUpscaled { get; } = isVideoUpscaled;
 
     /// <inheritdoc />
     [ExcludeFromCodeCoverage]

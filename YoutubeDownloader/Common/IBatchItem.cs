@@ -1,7 +1,7 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
-using YoutubeExplode.Utils.Extensions;
+using PowerKit.Extensions;
 
 namespace YoutubeExplode.Common;
 
@@ -23,22 +23,25 @@ public static class BatchItemExtensions
     // To that end, we use a marker interface and a generic constraint to limit the
     // set of types that these extension methods can be used on.
 
-    /// <summary>
-    /// Enumerates all items in the sequence and buffers them in memory.
-    /// </summary>
-    public static async ValueTask<IReadOnlyList<T>> CollectAsync<T>(this IAsyncEnumerable<T> source)
-        where T : IBatchItem => await source.ToListAsync();
+    /// <inheritdoc cref="BatchItemExtensions" />
+    extension<T>(IAsyncEnumerable<T> source)
+        where T : IBatchItem
+    {
+        /// <summary>
+        /// Enumerates all items in the sequence and buffers them in memory.
+        /// </summary>
+        public async ValueTask<IReadOnlyList<T>> CollectAsync() => await source.ToListAsync();
 
-    /// <summary>
-    /// Enumerates a subset of items in the sequence and buffers them in memory.
-    /// </summary>
-    public static async ValueTask<IReadOnlyList<T>> CollectAsync<T>(
-        this IAsyncEnumerable<T> source,
-        int count
-    )
-        where T : IBatchItem => await source.TakeAsync(count).ToListAsync();
+        /// <summary>
+        /// Enumerates a subset of items in the sequence and buffers them in memory.
+        /// </summary>
+        public async ValueTask<IReadOnlyList<T>> CollectAsync(int count) =>
+            await source.TakeAsync(count).ToListAsync();
 
-    /// <inheritdoc cref="CollectAsync{T}(System.Collections.Generic.IAsyncEnumerable{T})" />
-    public static ValueTaskAwaiter<IReadOnlyList<T>> GetAwaiter<T>(this IAsyncEnumerable<T> source)
-        where T : IBatchItem => source.CollectAsync().GetAwaiter();
+        /// <summary>
+        /// Enumerates all items in the sequence and buffers them in memory.
+        /// </summary>
+        public ValueTaskAwaiter<IReadOnlyList<T>> GetAwaiter() =>
+            source.CollectAsync().GetAwaiter();
+    }
 }

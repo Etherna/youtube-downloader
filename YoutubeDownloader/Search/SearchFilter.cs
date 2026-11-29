@@ -1,4 +1,4 @@
-﻿namespace YoutubeExplode.Search;
+namespace YoutubeExplode.Search;
 
 /// <summary>
 /// Filter applied to a YouTube search query.
@@ -23,5 +23,5 @@ public enum SearchFilter
     /// <summary>
     /// Only search for channels.
     /// </summary>
-    Channel
+    Channel,
 }

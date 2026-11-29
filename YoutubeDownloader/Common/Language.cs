@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 
+// TODO: breaking change: update the namespace
+// ReSharper disable once CheckNamespace
 namespace YoutubeExplode.Videos.ClosedCaptions;
 
 /// <summary>
@@ -10,7 +12,7 @@ public readonly partial struct Language(string code, string name)
 {
     /// <summary>
     /// Two-letter or three-letter language code, possibly with a regional identifier
-    /// (e.g. 'en' or 'en-US' or 'eng').
+    /// (e.g., 'en' or 'en-US' or 'eng').
     /// </summary>
     public string Code { get; } = code;
 
@@ -27,13 +29,14 @@ public readonly partial struct Language(string code, string name)
 public partial struct Language : IEquatable<Language>
 {
     /// <inheritdoc />
-    public bool Equals(Language other) => StringComparer.OrdinalIgnoreCase.Equals(Code, other.Code);
+    public bool Equals(Language other) =>
+        string.Equals(Code, other.Code, StringComparison.OrdinalIgnoreCase);
 
     /// <inheritdoc />
     public override bool Equals(object? obj) => obj is Language other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Code);
+    public override int GetHashCode() => Code.GetHashCode(StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Equality check.

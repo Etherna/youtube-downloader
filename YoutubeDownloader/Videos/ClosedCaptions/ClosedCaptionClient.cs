@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using PowerKit.Extensions;
 using YoutubeExplode.Exceptions;
-using YoutubeExplode.Utils.Extensions;
 
 namespace YoutubeExplode.Videos.ClosedCaptions;
 
@@ -24,12 +25,7 @@ public class ClosedCaptionClient(HttpClient http)
         [EnumeratorCancellation] CancellationToken cancellationToken = default
     )
     {
-        // Use the TVHTML5 client instead of ANDROID_TESTSUITE because the latter doesn't provide closed captions
-        var playerResponse = await _controller.GetPlayerResponseAsync(
-            videoId,
-            null,
-            cancellationToken
-        );
+        var playerResponse = await _controller.GetPlayerResponseAsync(videoId, cancellationToken);
 
         foreach (var trackData in playerResponse.ClosedCaptionTracks)
         {
@@ -147,7 +143,7 @@ public class ClosedCaptionClient(HttpClient http)
         var track = await GetAsync(trackInfo, cancellationToken);
 
         var buffer = new StringBuilder();
-        foreach (var (caption, i) in track.Captions.WithIndex())
+        foreach (var (i, caption) in track.Captions.Index())
         {
             cancellationToken.ThrowIfCancellationRequested();
 

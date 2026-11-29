@@ -1,10 +1,11 @@
-﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using JsonExtensions.Reading;
 using Lazy;
+using PowerKit.Extensions;
 using YoutubeExplode.Utils;
-using YoutubeExplode.Utils.Extensions;
 
 namespace YoutubeExplode.Bridge;
 
@@ -36,8 +37,26 @@ internal partial class PlaylistNextResponse(JsonElement content) : IPlaylistData
     public string? Description => null;
 
     [Lazy]
-    public IReadOnlyList<ThumbnailData> Thumbnails =>
-        Videos.FirstOrDefault()?.Thumbnails ?? Array.Empty<ThumbnailData>();
+    public int? Count =>
+        ContentRoot
+            ?.GetPropertyOrNull("totalVideosText")
+            ?.GetPropertyOrNull("runs")
+            ?.EnumerateArrayOrNull()
+            ?.FirstOrNull()
+            ?.GetPropertyOrNull("text")
+            ?.GetStringOrNull()
+            ?.Pipe(s => int.ParseOrNull(s, CultureInfo.InvariantCulture))
+        ?? ContentRoot
+            ?.GetPropertyOrNull("videoCountText")
+            ?.GetPropertyOrNull("runs")
+            ?.EnumerateArrayOrNull()
+            ?.ElementAtOrNull(2)
+            ?.GetPropertyOrNull("text")
+            ?.GetStringOrNull()
+            ?.Pipe(s => int.ParseOrNull(s, CultureInfo.InvariantCulture));
+
+    [Lazy]
+    public IReadOnlyList<ThumbnailData> Thumbnails => Videos.FirstOrDefault()?.Thumbnails ?? [];
 
     [Lazy]
     public IReadOnlyList<PlaylistVideoData> Videos =>
@@ -47,7 +66,8 @@ internal partial class PlaylistNextResponse(JsonElement content) : IPlaylistData
             ?.Select(j => j.GetPropertyOrNull("playlistPanelVideoRenderer"))
             .WhereNotNull()
             .Select(j => new PlaylistVideoData(j))
-            .ToArray() ?? Array.Empty<PlaylistVideoData>();
+            .ToArray()
+        ?? [];
 
     [Lazy]
     public string? VisitorData =>
