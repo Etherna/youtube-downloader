@@ -91,8 +91,8 @@ differs is a merge mistake.
    nothing, and new upstream dependencies are checked for equivalent behaviour.
 3. **No upstream political statements or branding.** `Readme.md` has the fork preamble
    prepended and loses the badges, the donation banner, the icon and the "Terms of use"
-   section; `Directory.Build.props` drops upstream's `Description`, which carries the
-   Russia/Belarus note.
+   section; in `Directory.Build.props` the package `Description` is upstream's without its
+   closing note on Russia and Belarus.
 4. **Packaging identity**, in `Directory.Build.props` and the two packable projects:
    Etherna `Company` and `Copyright`, `PackageId` `Etherna.*`, the fork's project and
    repository URLs, `PackageLicenseFile` `LICENSE` (packed from the repository root) in place
