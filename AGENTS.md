@@ -97,15 +97,13 @@ differs is a merge mistake.
    Etherna `Company` and `Copyright`, `PackageId` `Etherna.*`, the fork's project and
    repository URLs, `PackageLicenseFile` `LICENSE` (packed from the repository root) in place
    of `PackageLicenseExpression`, symbol packages (`snupkg`), `ContinuousIntegrationBuild`,
-   `NoWarn` CS1591, `LangVersion` `latest` (kept from before 6.6; the build no longer needs
-   it).
+   `NoWarn` CS1591.
 5. **Versioning by GitVersion.** `Directory.Build.props` has no `<Version>`; the two packable
    projects reference `GitVersion.MsBuild`, whose version is pinned in
    `Directory.Packages.props` like every other package (central package management: a
    `PackageReference` carries no `Version`).
 6. `YoutubeDownloader.Converter/Readme.md` links ffbinaries.com for the FFmpeg download.
-7. Demo projects: no application icon; `YoutubeDownloader.Demo.Gui.csproj` sets
-   `LangVersion` `preview`.
+7. Demo projects: no application icon.
 
 `Converter.cs` carries no fork delta. The `-movflags faststart` patch the fork had since
 2023 was removed in 6.6.3: the 6.5.7 merge had left it applied only when subtitles were
@@ -124,6 +122,9 @@ directly has to add fast-start in its own pipeline.
 - **Internalized dependencies** through `Binternal` (`Internalize="true"`): AngleSharp,
   JsonExtensions and PowerKit are merged into `YoutubeDownloader.dll`, CliWrap and PowerKit
   into `YoutubeDownloader.Converter.dll`. They are not package dependencies any more.
+- **Language version**: no project sets `LangVersion`, in the fork as upstream. The projects
+  referencing `PolyShim` get `latest` from that package's props, the others the default of
+  their target framework.
 
 ## Merging an upstream release
 
