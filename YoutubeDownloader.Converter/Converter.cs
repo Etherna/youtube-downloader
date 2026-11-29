@@ -87,12 +87,7 @@ internal partial class Converter(VideoClient videoClient, FFmpeg ffmpeg, Convers
         // MP4: explicitly specify the codec for subtitles, otherwise they don't get embedded.
         if (container == Container.Mp4 && subtitleInputs.Any())
         {
-            //explicitly specify the codec for subtitles, otherwise they won't get embedded
-            if (subtitleInputs.Any())
-                arguments.Add("-c:s").Add("mov_text");
-
-            //move the index (moov atom) to the beginning of the file
-            arguments.Add("-movflags").Add("faststart");
+            arguments.Add("-c:s").Add("mov_text");
         }
 
         // MP3: force the audio streams to be re-encoded by explicitly specifying quality,
