@@ -30,7 +30,7 @@ Behind a layer of abstraction, this library works by scraping raw page data and 
 
 **Extension packages**:
 
-- 📦 [Etherna.YoutubeDownloader.Converter](YoutubeDownloader.Converter) — provides an interface to download and convert videos using FFmpeg
+- 📦 [Etherna.YoutubeDownloader.Converter](https://github.com/Etherna/youtube-downloader/tree/main/YoutubeDownloader.Converter) — provides an interface to download and convert videos using FFmpeg
 
 **Related reading material**:
 
@@ -45,7 +45,7 @@ Behind a layer of abstraction, this library works by scraping raw page data and 
 
 ## Screenshots
 
-![demo](.assets/demo.png)
+![demo](https://raw.githubusercontent.com/Etherna/youtube-downloader/main/.assets/demo.png)
 
 ## Usage
 
@@ -84,7 +84,7 @@ Additionally, the streams are further divided into 3 categories based on their c
 > [!WARNING]
 > Muxed streams contain both audio and video, but these streams are limited in quality (up to 720p30).
 > To download the video in the highest available quality, you will need to resolve the best audio-only and video-only streams separately and then mux them together.
-> The muxing process can be performed using FFmpeg with the help of the [**Etherna.YoutubeDownloader.Converter**](YoutubeDownloader.Converter) package.
+> The muxing process can be performed using FFmpeg with the help of the [**Etherna.YoutubeDownloader.Converter**](https://github.com/Etherna/youtube-downloader/tree/main/YoutubeDownloader.Converter) package.
 
 > [!WARNING]
 > Muxed streams are deprecated by YouTube and are not guaranteed to be available for every video.
