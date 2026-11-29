@@ -97,7 +97,9 @@ differs is a merge mistake.
 4. **Packaging identity**, in `Directory.Build.props` and the two packable projects:
    Etherna `Company` and `Copyright`, `PackageId` `Etherna.*`, the fork's project and
    repository URLs, `PackageLicenseFile` `LICENSE` (packed from the repository root) in place
-   of `PackageLicenseExpression`, symbol packages (`snupkg`), `ContinuousIntegrationBuild`,
+   of `PackageLicenseExpression`, `PackageReadmeFile` `Readme.md` (the root `Readme.md` packed
+   into the main package, `YoutubeDownloader.Converter/Readme.md` into the converter's;
+   upstream packs no readme), symbol packages (`snupkg`), `ContinuousIntegrationBuild`,
    `NoWarn` CS1591.
 5. **Versioning by GitVersion.** `Directory.Build.props` has no `<Version>`; the two packable
    projects reference `GitVersion.MsBuild`, whose version is pinned in
@@ -108,7 +110,11 @@ differs is a merge mistake.
    `YoutubeDownloader.Converter/Readme.md` the two badges and the "Install" line. They use
    `Etherna.YoutubeDownloader` and `Etherna.YoutubeDownloader.Converter` for names, nuget.org
    links and badges, and the `YoutubeDownloader.Converter` directory for the links to the
-   converter. The converter readme also links ffbinaries.com for the FFmpeg download.
+   converter. In `Readme.md` those links and the demo image are absolute URLs on the fork's
+   `main` branch (`github.com/Etherna/youtube-downloader/tree/main/…`,
+   `raw.githubusercontent.com/Etherna/youtube-downloader/main/…`): the file is also the
+   readme of the package on nuget.org, where relative targets do not resolve. The converter
+   readme also links ffbinaries.com for the FFmpeg download.
 7. Demo projects: no application icon and no window icon — `Views/MainWindow.axaml` of the
    GUI demo loses upstream's `Icon="/favicon.ico"`, which makes the window fail at startup
    when the asset is missing.
