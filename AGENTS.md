@@ -36,7 +36,8 @@ Deliberately kept with the upstream name:
 - the strong-name seed `<AssemblyOriginatorKeySeed>YoutubeExplode</AssemblyOriginatorKeySeed>`
   in `Directory.Build.props`;
 - the upstream body of `Readme.md` (below the fork preamble) and of
-  `YoutubeDownloader.Converter/Readme.md`.
+  `YoutubeDownloader.Converter/Readme.md`: the library name in prose, headings and code
+  samples. Only what names the package to install is the fork's (item 6 of the fork delta).
 
 Since only paths change, git's rename detection carries upstream edits onto the fork paths.
 After a merge the rename work is limited to:
@@ -102,7 +103,12 @@ differs is a merge mistake.
    projects reference `GitVersion.MsBuild`, whose version is pinned in
    `Directory.Packages.props` like every other package (central package management: a
    `PackageReference` carries no `Version`).
-6. `YoutubeDownloader.Converter/Readme.md` links ffbinaries.com for the FFmpeg download.
+6. Readme files name the fork's packages wherever they tell what to install: in `Readme.md`
+   the "Extension packages" bullet, the "Install" line and the muxing note; in
+   `YoutubeDownloader.Converter/Readme.md` the two badges and the "Install" line. They use
+   `Etherna.YoutubeDownloader` and `Etherna.YoutubeDownloader.Converter` for names, nuget.org
+   links and badges, and the `YoutubeDownloader.Converter` directory for the links to the
+   converter. The converter readme also links ffbinaries.com for the FFmpeg download.
 7. Demo projects: no application icon and no window icon — `Views/MainWindow.axaml` of the
    GUI demo loses upstream's `Icon="/favicon.ico"`, which makes the window fail at startup
    when the asset is missing.
