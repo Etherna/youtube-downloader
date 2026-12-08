@@ -5,9 +5,9 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using JsonExtensions.Reading;
 using Lazy;
 using PowerKit.Extensions;
+using PowerKit.Json.Extensions;
 using YoutubeExplode.Utils;
 
 namespace YoutubeExplode.Bridge;
@@ -46,12 +46,15 @@ internal partial class PlayerResponse(JsonElement content)
     public string? Author => Details?.GetPropertyOrNull("author")?.GetStringOrNull();
 
     [Lazy]
+    private JsonElement? Microformat =>
+        content.GetPropertyOrNull("microformat")?.GetPropertyOrNull("playerMicroformatRenderer");
+
+    [Lazy]
     public DateTimeOffset? UploadDate =>
-        content
-            .GetPropertyOrNull("microformat")
-            ?.GetPropertyOrNull("playerMicroformatRenderer")
-            ?.GetPropertyOrNull("uploadDate")
-            ?.GetDateTimeOffset();
+        Microformat?.GetPropertyOrNull("uploadDate")?.GetDateTimeOffset();
+
+    [Lazy]
+    public bool? IsShort => Microformat?.GetPropertyOrNull("isShortsEligible")?.GetBooleanOrNull();
 
     [Lazy]
     public TimeSpan? Duration =>
@@ -323,5 +326,5 @@ internal partial class PlayerResponse
 
 internal partial class PlayerResponse
 {
-    public static PlayerResponse Parse(string raw) => new(Json.Parse(raw));
+    public static PlayerResponse Parse(string raw) => new(JsonElement.Parse(raw));
 }

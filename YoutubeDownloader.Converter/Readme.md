@@ -3,19 +3,16 @@
 [![Version](https://img.shields.io/nuget/v/Etherna.YoutubeDownloader.Converter.svg)](https://nuget.org/packages/Etherna.YoutubeDownloader.Converter)
 [![Downloads](https://img.shields.io/nuget/dt/Etherna.YoutubeDownloader.Converter.svg)](https://nuget.org/packages/Etherna.YoutubeDownloader.Converter)
 
-**YoutubeExplode.Converter** is an extension package for **YoutubeExplode** that provides the capability to download YouTube videos into a single file by fetching individual streams and muxing them.
-This package relies on [FFmpeg](https://ffmpeg.org) under the hood.
+**YoutubeExplode.Converter** is an extension package for **YoutubeExplode** that provides the capability to download YouTube videos by muxing their dedicated audio and video streams together.
 
 ## Install
 
 - 📦 [NuGet](https://nuget.org/packages/Etherna.YoutubeDownloader.Converter): `dotnet add package Etherna.YoutubeDownloader.Converter`
 
-> **Important**:
-> This package requires the [FFmpeg CLI](https://ffmpeg.org) to work, which can be downloaded [here](https://ffbinaries.com/downloads).
-> Ensure that it's located in your application's probe directory or on the system's `PATH`, or provide a custom location yourself using one of the available method overloads.
-
-> [!TIP]
-> You can use [**Binternal**](https://github.com/Tyrrrz/Binternal) to internalize this library if you prefer to avoid taking an external dependency.
+> [!IMPORTANT]
+> This package relies on [FFmpeg](https://ffmpeg.org) at run time.
+> You can download it programmatically (e.g., from [FFmpegBin](https://github.com/Tyrrrz/FFmpegBin)), bundle it with your application, or instruct the end-user to [install it](https://ffmpeg.org/download.html).
+> Either way, ensure that `ffmpeg` is located in your application's probe directory or on the system's `PATH`, or provide a custom location yourself.
 
 ## Usage
 
@@ -67,7 +64,7 @@ await youtube.Videos.DownloadAsync(videoUrl, "video.mp4", o => o
 
 ### Manually selecting streams
 
-If you need precise control over which streams are used for the muxing process, you can also provide them yourself instead of relying on the automatic resolution:
+If you need precise control over which streams are used for the muxing process, you can also provide them yourself instead of relying on the automatic resolution logic:
 
 ```csharp
 using YoutubeExplode;
