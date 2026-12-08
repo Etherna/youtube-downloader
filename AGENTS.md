@@ -72,6 +72,7 @@ Everything else upstream ships is tracked, including the test and demo projects,
 Fork-owned files, absent upstream: `AGENTS.md`, `GitVersion.yml`, `YoutubeDownloader.sln`,
 `YoutubeDownloader/IYoutubeClient.cs`, `YoutubeDownloader.Converter/Converter.Subtitles.cs`,
 `YoutubeDownloader.Converter.Tests/EmbeddedCaptionSpecs.cs`,
+`YoutubeDownloader.Tests/ClosedCaptionResponseSpecs.cs`,
 `YoutubeDownloader.AotCompatibility/`, `.github/workflows/nuget-stable-deploy.yml`,
 `.github/workflows/aot-compatibility.yml`, `.idea/`.
 `.assets/demo.png` differs from upstream's: keep the fork's on conflict.
@@ -220,6 +221,19 @@ differs is a merge mistake.
     *Audit rule*: after each merge `Converter.cs` still passes `-f srt` before each subtitle
     input: `EmbeddedCaptionSpecs` fails without it. The item can go once upstream's
     converter takes a track with no captions.
+12. **A response that is not a closed caption track fails with the library's exception.**
+    When the response to the request of a track is not an XML document, as one with no
+    content is, upstream lets the exception of the parser through:
+    `XmlException: Root element is missing`. It tells nothing of what happened, and a
+    consumer that handles `YoutubeExplodeException` doesn't see it.
+    In `ClosedCaptionController.GetClosedCaptionTrackResponseAsync` the fork catches the
+    `XmlException` of `ClosedCaptionTrackResponse.Parse` and throws a
+    `YoutubeExplodeException` with its message. The request still fails: the response is not
+    taken as a track with no captions, because the captions YouTube didn't return would be
+    missing from the result without a notice.
+    *Audit rule*: after each merge the controller still catches the `XmlException`:
+    `ClosedCaptionResponseSpecs` fails without it. The item can go once upstream reports
+    such a response with an exception of the library.
 
 `Converter.cs` carries no other fork delta. The `-movflags faststart` patch the fork had
 since 2023 was removed in 6.6.3: the 6.5.7 merge had left it applied only when subtitles were
@@ -282,6 +296,9 @@ dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net8.0 
 - `EmbeddedCaptionSpecs`, in the converter tests, is the fork's and needs FFmpeg only: a fake
   HTTP handler serves the media stream and the closed caption track. It pins items 9, 10
   and 11 of the fork delta, and adds 4 tests to the 12 of upstream.
+- `ClosedCaptionResponseSpecs`, in the tests of the main project, is the fork's and needs no
+  network: a fake HTTP handler answers the request of the track. It pins item 12 of the fork
+  delta, and adds 1 test to the ones of upstream.
 - The two publishes compile the libraries ahead of time, through the fork's probe
   `YoutubeDownloader.AotCompatibility`: both assemblies are rooted, so all of their code is
   compiled, and a trim or AOT warning is an error. The net10.0 probe takes the net10.0
@@ -293,8 +310,8 @@ dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net8.0 
   checking the audit rule of item 8 on the project files; it does not run the binaries.
   An upstream merge pushed straight to `main` opens no pull request: there the local run
   is the only one.
-- Only items 8 to 11 of the fork delta are pinned, by the probe and by
-  `EmbeddedCaptionSpecs`: the whole-merge check above is what protects the rest.
+- Only items 8 to 12 of the fork delta are pinned, by the probe, by `EmbeddedCaptionSpecs`
+  and by `ClosedCaptionResponseSpecs`: the whole-merge check above is what protects the rest.
 - The pack is the one of the release workflow: it packs the build of the first command, and
   the property makes GitVersion run once per project (item 5 of the fork delta). The property
   needs `--no-build`: in a pack that builds, it stops a project from building the ones it
