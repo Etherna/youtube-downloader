@@ -181,8 +181,10 @@ differs is a merge mistake.
    - a caption whose text is made of line breaks only doesn't count as the next one:
      FFmpeg doesn't read it, so with the option it never ended the caption before it.
      Auto-generated tracks have one before almost every caption with text;
-   - a caption lasts 35 minutes at most: FFmpeg's MP4 muxer fails on a subtitle that lasts
-     longer than `int.MaxValue` microseconds (35:47), and nothing else bounds the last one;
+   - a caption lasts 12 hours at most, as the longest video YouTube accepts: nothing else
+     bounds the last one, and FFmpeg's MP4 muxer fails on a subtitle that lasts
+     `int.MaxValue` units of the time base of its stream, which is 24 days with the
+     millisecond of item 10;
    - a caption that ends before it starts is written with no duration.
 
    *Audit rule*: after each merge `Converter.cs` has no `-fix_sub_duration` and still calls
@@ -191,6 +193,19 @@ differs is a merge mistake.
    the replacement of the arrow sequence in the text), mirror the change in
    `DownloadSubtitlesAsync`. The item can go once upstream's converter writes the last
    caption.
+10. **Embedded subtitles keep their times in an MP4.** FFmpeg gives the `mov_text` streams
+    of an MP4 a time base of one microsecond, and its muxer can't store more than
+    `int.MaxValue` units of it, 35:47, between the end of a subtitle and the start of the
+    next one, nor before the first one. It logs `Packet duration: … is out of range`, writes
+    the subtitle right after the previous one, or at zero when it is the first, does the same
+    to every subtitle that follows, and exits with 0.
+    The fork passes `-time_base:s 1/1000` next to `-c:s mov_text` (`Converter.ProcessAsync`):
+    with a millisecond the limit is 24 days. The duration of a subtitle has the same limit:
+    without the option the muxer refuses one that lasts longer than 35:47, so the 12 hours of
+    item 9 need it.
+    *Audit rule*: after each merge `Converter.cs` still passes `-time_base:s 1/1000` for an
+    MP4 with subtitles: `EmbeddedCaptionSpecs` fails without it. The item can go once
+    upstream's converter keeps the times.
 
 `Converter.cs` carries no other fork delta. The `-movflags faststart` patch the fork had
 since 2023 was removed in 6.6.3: the 6.5.7 merge had left it applied only when subtitles were
@@ -251,8 +266,8 @@ dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net8.0 
   out: run them locally before a release. At 6.6.3: 167 passed and 8 skipped by upstream,
   12 passed.
 - `EmbeddedCaptionSpecs`, in the converter tests, is the fork's and needs FFmpeg only: a fake
-  HTTP handler serves the media stream and the closed caption track. It pins item 9 of the
-  fork delta, and adds 2 tests to the 12 of upstream.
+  HTTP handler serves the media stream and the closed caption track. It pins items 9 and 10
+  of the fork delta, and adds 3 tests to the 12 of upstream.
 - The two publishes compile the libraries ahead of time, through the fork's probe
   `YoutubeDownloader.AotCompatibility`: both assemblies are rooted, so all of their code is
   compiled, and a trim or AOT warning is an error. The net10.0 probe takes the net10.0
@@ -264,8 +279,8 @@ dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net8.0 
   checking the audit rule of item 8 on the project files; it does not run the binaries.
   An upstream merge pushed straight to `main` opens no pull request: there the local run
   is the only one.
-- Only items 8 and 9 of the fork delta are pinned, by the probe and by `EmbeddedCaptionSpecs`:
-  the whole-merge check above is what protects the rest.
+- Only items 8, 9 and 10 of the fork delta are pinned, by the probe and by
+  `EmbeddedCaptionSpecs`: the whole-merge check above is what protects the rest.
 - The pack is the one of the release workflow: it packs the build of the first command, and
   the property makes GitVersion run once per project (item 5 of the fork delta). The property
   needs `--no-build`: in a pack that builds, it stops a project from building the ones it
