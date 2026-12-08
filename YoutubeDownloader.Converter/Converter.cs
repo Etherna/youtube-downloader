@@ -36,12 +36,9 @@ internal partial class Converter(VideoClient videoClient, FFmpeg ffmpeg, Convers
         // Subtitle inputs
         foreach (var subtitleInput in subtitleInputs)
         {
-            arguments
-                // Fix invalid subtitle durations for each input
-                // https://github.com/Tyrrrz/YoutubeExplode/issues/756
-                .Add("-fix_sub_duration")
-                .Add("-i")
-                .Add(subtitleInput.FilePath);
+            // Upstream adds -fix_sub_duration here, which makes FFmpeg lose the last subtitle
+            // of each input. The fork writes subtitle files with valid durations instead.
+            arguments.Add("-i").Add(subtitleInput.FilePath);
         }
 
         // Explicitly specify that all inputs should be used, because by default
@@ -246,7 +243,7 @@ internal partial class Converter(VideoClient videoClient, FFmpeg ffmpeg, Convers
 
             subtitleInputs.Add(subtitleInput);
 
-            await videoClient.ClosedCaptions.DownloadAsync(
+            await DownloadSubtitlesAsync(
                 trackInfo,
                 subtitleInput.FilePath,
                 trackProgress,
