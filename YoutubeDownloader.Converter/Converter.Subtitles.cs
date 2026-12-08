@@ -12,9 +12,11 @@ namespace YoutubeExplode.Converter;
 // This file belongs to the fork: see item 9 of the fork delta in AGENTS.md
 internal partial class Converter
 {
-    // FFmpeg's MP4 muxer fails on a subtitle that lasts longer than int.MaxValue microseconds,
-    // which is 35 minutes and 47 seconds.
-    private static readonly TimeSpan MaxSubtitleDuration = TimeSpan.FromMinutes(35);
+    // No caption lasts longer than the longest video YouTube accepts.
+    // A longer duration is not valid, and FFmpeg's MP4 muxer fails on a subtitle that lasts
+    // int.MaxValue units of the time base of its stream: 24 days, with the millisecond that
+    // the converter sets.
+    private static readonly TimeSpan MaxSubtitleDuration = TimeSpan.FromHours(12);
 
     private static string FormatSubtitleTimestamp(TimeSpan value) =>
         Math.Floor(value.TotalHours).ToString("00", CultureInfo.InvariantCulture)

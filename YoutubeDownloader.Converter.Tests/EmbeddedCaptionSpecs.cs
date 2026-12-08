@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -17,7 +18,7 @@ using YoutubeExplode.Videos.Streams;
 
 namespace YoutubeExplode.Converter.Tests;
 
-// This file belongs to the fork: see item 9 of the fork delta in AGENTS.md.
+// This file belongs to the fork: see items 9 and 10 of the fork delta in AGENTS.md.
 // Unlike the other tests, these don't talk to YouTube: a fake HTTP handler serves
 // the media stream and the closed caption track.
 public class EmbeddedCaptionSpecs : IAsyncLifetime
@@ -26,14 +27,13 @@ public class EmbeddedCaptionSpecs : IAsyncLifetime
 
     public Task DisposeAsync() => Task.CompletedTask;
 
-    [Theory]
-    [InlineData("mp4")]
-    [InlineData("webm")]
-    public async Task I_can_download_a_video_with_subtitles_and_get_every_caption_with_a_valid_duration(
-        string containerName
+    // Downloads a video with the given closed caption track, and reads the captions back
+    // from the file: the start, the end and the first word of each one.
+    private static async Task<IReadOnlyList<(string, string, string)>> DownloadCaptionsAsync(
+        string containerName,
+        string trackContent
     )
     {
-        // Arrange
         using var dir = TempDirectory.Create();
         var filePath = Path.Combine(dir.Path, $"video.{containerName}");
 
@@ -45,31 +45,10 @@ public class EmbeddedCaptionSpecs : IAsyncLifetime
 
         var streamContent = await File.ReadAllBytesAsync(streamFilePath);
 
-        const string trackContent = """
-            <timedtext format="3">
-              <body>
-                <!-- Out of order -->
-                <p t="3000" d="1000">three</p>
-                <p t="1000" d="1000">one</p>
-                <!-- Made of a line break only, and starts before the one above ends -->
-                <p t="1500" d="10">&#10;</p>
-                <!-- Lasts 99 hours: longer than the video, and past the start of the next one -->
-                <p t="2000" d="356400000">two</p>
-                <!-- Its text reads as one more caption of an SRT file -->
-                <p t="4000" d="1000">four&#10;&#10;9&#10;00:00:08,000 --&gt; 00:00:09,000&#10;nine</p>
-                <!-- Ends before it starts -->
-                <p t="5500" d="-500">five</p>
-                <!-- Lasts 99 hours, and is the last one -->
-                <p t="6000" d="356400000">six</p>
-              </body>
-            </timedtext>
-            """;
-
         using var youtube = new YoutubeClient(
             new HttpClient(new FakeYoutubeHandler(streamContent, trackContent))
         );
 
-        // Act
         await youtube.Videos.DownloadAsync(
             [
                 new AudioOnlyStreamInfo(
@@ -93,15 +72,48 @@ public class EmbeddedCaptionSpecs : IAsyncLifetime
             new ConversionRequestBuilder(filePath).Build()
         );
 
-        // Assert
         var subtitles = await Cli.Wrap(FFmpeg.FilePath)
             .WithArguments(["-i", filePath, "-f", "srt", "-nostdin", "-"])
             .ExecuteBufferedAsync();
 
-        var captions = Regex
+        return Regex
             .Matches(subtitles.StandardOutput, @"(\S+) --> (\S+)\r?\n(\S+)")
-            .Select(m => (m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value));
+            .Select(m => (m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value))
+            .ToArray();
+    }
 
+    [Theory]
+    [InlineData("mp4")]
+    [InlineData("webm")]
+    public async Task I_can_download_a_video_with_subtitles_and_get_every_caption_with_a_valid_duration(
+        string containerName
+    )
+    {
+        // Act
+        var captions = await DownloadCaptionsAsync(
+            containerName,
+            """
+            <timedtext format="3">
+              <body>
+                <!-- Out of order -->
+                <p t="3000" d="1000">three</p>
+                <p t="1000" d="1000">one</p>
+                <!-- Made of a line break only, and starts before the one above ends -->
+                <p t="1500" d="10">&#10;</p>
+                <!-- Lasts 99 hours: longer than the video, and past the start of the next one -->
+                <p t="2000" d="356400000">two</p>
+                <!-- Its text reads as one more caption of an SRT file -->
+                <p t="4000" d="1000">four&#10;&#10;9&#10;00:00:08,000 --&gt; 00:00:09,000&#10;nine</p>
+                <!-- Ends before it starts -->
+                <p t="5500" d="-500">five</p>
+                <!-- Lasts 99 hours, and is the last one -->
+                <p t="6000" d="356400000">six</p>
+              </body>
+            </timedtext>
+            """
+        );
+
+        // Assert
         captions
             .Should()
             .Equal(
@@ -113,8 +125,35 @@ public class EmbeddedCaptionSpecs : IAsyncLifetime
                 ("00:00:04,000", "00:00:05,000", "four"),
                 // Has no duration
                 ("00:00:05,500", "00:00:05,500", "five"),
-                // Lasts 35 minutes, the longest the converter lets a caption last
-                ("00:00:06,000", "00:35:06,000", "six")
+                // Lasts 12 hours, the longest the converter lets a caption last
+                ("00:00:06,000", "12:00:06,000", "six")
+            );
+    }
+
+    [Fact]
+    public async Task I_can_download_a_video_as_an_mp4_file_with_subtitles_and_get_every_caption_at_its_time()
+    {
+        // Act
+        var captions = await DownloadCaptionsAsync(
+            "mp4",
+            """
+            <timedtext format="3">
+              <body>
+                <!-- Starts 50 minutes into the video -->
+                <p t="3000000" d="1000">one</p>
+                <!-- Starts an hour after the one above ends -->
+                <p t="6601000" d="1000">two</p>
+              </body>
+            </timedtext>
+            """
+        );
+
+        // Assert
+        captions
+            .Should()
+            .Equal(
+                ("00:50:00,000", "00:50:01,000", "one"),
+                ("01:50:01,000", "01:50:02,000", "two")
             );
     }
 
