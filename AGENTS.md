@@ -70,9 +70,10 @@ Everything else upstream ships is tracked, including the test and demo projects,
 `.devcontainer/` and `Contributing.md`.
 
 Fork-owned files, absent upstream: `AGENTS.md`, `GitVersion.yml`, `YoutubeDownloader.sln`,
-`YoutubeDownloader/IYoutubeClient.cs`, `YoutubeDownloader.AotCompatibility/`,
-`.github/workflows/nuget-stable-deploy.yml`, `.github/workflows/aot-compatibility.yml`,
-`.idea/`.
+`YoutubeDownloader/IYoutubeClient.cs`, `YoutubeDownloader.Converter/Converter.Subtitles.cs`,
+`YoutubeDownloader.Converter.Tests/EmbeddedCaptionSpecs.cs`,
+`YoutubeDownloader.AotCompatibility/`, `.github/workflows/nuget-stable-deploy.yml`,
+`.github/workflows/aot-compatibility.yml`, `.idea/`.
 `.assets/demo.png` differs from upstream's: keep the fork's on conflict.
 
 ## Fork delta
@@ -164,9 +165,35 @@ differs is a merge mistake.
    it, because the native compiler turns the code that needs the missing assembly into a
    throw; the tests and the probe binaries fail on it at run time. The item can go once the
    AOT probe (see Verification) publishes with upstream's references restored.
+9. **Embedded subtitles keep every caption.** Upstream passes `-fix_sub_duration` to FFmpeg
+   for each subtitle input (`Converter.ProcessAsync`), so that a caption with a duration that
+   is not valid doesn't fail the conversion
+   ([YoutubeExplode issue 756](https://github.com/Tyrrrz/YoutubeExplode/issues/756)). With
+   that option FFmpeg sets the duration of a subtitle when the next one of the same input
+   arrives, and never writes the last one: every embedded track loses its last caption, and
+   a track of a single caption comes out empty.
+   The fork removes the option and writes the subtitle files by itself. In
+   `PopulateSubtitleInputsAsync` the call to `ClosedCaptionClient.DownloadAsync` is replaced
+   by `DownloadSubtitlesAsync`, in the fork-owned `Converter.Subtitles.cs`, which writes the
+   same SRT file with the durations fixed:
+   - a caption ends when the next one in time starts, at the latest, which is what the
+     option did to every caption it wrote;
+   - a caption whose text is made of line breaks only doesn't count as the next one:
+     FFmpeg doesn't read it, so with the option it never ended the caption before it.
+     Auto-generated tracks have one before almost every caption with text;
+   - a caption lasts 35 minutes at most: FFmpeg's MP4 muxer fails on a subtitle that lasts
+     longer than `int.MaxValue` microseconds (35:47), and nothing else bounds the last one;
+   - a caption that ends before it starts is written with no duration.
 
-`Converter.cs` carries no fork delta. The `-movflags faststart` patch the fork had since
-2023 was removed in 6.6.3: the 6.5.7 merge had left it applied only when subtitles were
+   *Audit rule*: after each merge `Converter.cs` has no `-fix_sub_duration` and still calls
+   `DownloadSubtitlesAsync`: `EmbeddedCaptionSpecs` fails when either comes back. When
+   upstream changes how `ClosedCaptionClient.WriteToAsync` writes a caption (the timestamps,
+   the replacement of the arrow sequence in the text), mirror the change in
+   `DownloadSubtitlesAsync`. The item can go once upstream's converter writes the last
+   caption.
+
+`Converter.cs` carries no other fork delta. The `-movflags faststart` patch the fork had
+since 2023 was removed in 6.6.3: the 6.5.7 merge had left it applied only when subtitles were
 embedded, and the known consumer re-encodes the downloaded file anyway. Mind that the
 converter always remuxes through FFmpeg, so its MP4 output has the `moov` atom at the end
 even though YouTube serves it first: a consumer that plays or serves the converter's output
@@ -196,8 +223,8 @@ Conflict classes to expect, and how each resolves:
   `<baseline>:<upstream path>`);
 - `modify/delete` — a file from "Files the fork does not track": `git rm`;
 - `file location` — a new upstream file in a renamed directory: `git add`;
-- content conflicts in the project files, `Directory.Build.props` and `Readme.md`: take
-  upstream's side and re-apply the delta listed above.
+- content conflicts in the project files, `Directory.Build.props`, `Readme.md` and
+  `Converter.cs`: take upstream's side and re-apply the delta listed above.
 
 Whole-merge check, before committing: for every file upstream touched, the fork's diff
 against upstream must be the same on both sides of the merge —
@@ -223,6 +250,9 @@ dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net8.0 
   They need a network YouTube does not treat as a bot, which is why CI keeps them commented
   out: run them locally before a release. At 6.6.3: 167 passed and 8 skipped by upstream,
   12 passed.
+- `EmbeddedCaptionSpecs`, in the converter tests, is the fork's and needs FFmpeg only: a fake
+  HTTP handler serves the media stream and the closed caption track. It pins item 9 of the
+  fork delta, and adds 2 tests to the 12 of upstream.
 - The two publishes compile the libraries ahead of time, through the fork's probe
   `YoutubeDownloader.AotCompatibility`: both assemblies are rooted, so all of their code is
   compiled, and a trim or AOT warning is an error. The net10.0 probe takes the net10.0
@@ -234,8 +264,8 @@ dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net8.0 
   checking the audit rule of item 8 on the project files; it does not run the binaries.
   An upstream merge pushed straight to `main` opens no pull request: there the local run
   is the only one.
-- Only item 8 of the fork delta is pinned, by the probe: the whole-merge check above is what
-  protects the rest.
+- Only items 8 and 9 of the fork delta are pinned, by the probe and by `EmbeddedCaptionSpecs`:
+  the whole-merge check above is what protects the rest.
 - The pack is the one of the release workflow: it packs the build of the first command, and
   the property makes GitVersion run once per project (item 5 of the fork delta). The property
   needs `--no-build`: in a pack that builds, it stops a project from building the ones it
