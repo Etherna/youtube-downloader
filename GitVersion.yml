@@ -1,1 +1,2 @@
-tag-prefix: 'eth-v'
+calculation:
+  tag-prefix: 'eth-v'

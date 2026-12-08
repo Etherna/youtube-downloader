@@ -107,6 +107,28 @@ differs is a merge mistake.
    projects reference `GitVersion.MsBuild`, whose version is pinned in
    `Directory.Packages.props` like every other package (central package management: a
    `PackageReference` carries no `Version`).
+   `GitVersion.yml` has the structure of GitVersion 7, with the tag prefix under
+   `calculation`.
+   `Directory.Build.props` carries three settings for it:
+   - `GitVersionOutputFile`, one version file per build instance
+     (`obj/gitversion.<target framework>.json`). By default GitVersion.MsBuild keeps one file
+     per project, `obj/gitversion.json`, which every build instance rewrites and reads back:
+     the inner builds of the four target frameworks run in parallel, and one that reads the
+     file while another has truncated it fails with
+     `JsonException: The input does not contain any JSON tokens`;
+   - `GitVersion_CommandLineArguments` with `--telemetry-opt-out`: GitVersion 7 can send
+     sampled usage data of its command line tool to PostHog Cloud, and the package runs that
+     tool in every build instance;
+   - `IncludeSourceRevisionInInformationalVersion` set to `false`: GitVersion 7 leaves the
+     assembly version attributes to the SDK, which would append the commit to an
+     informational version that already ends with it.
+
+   The release workflow packs with `--no-build -p:BuildProjectReferences=false` for the
+   reason of the first setting: the outer build of a project has its own file,
+   `obj/gitversion..json`, and without the property GitVersion runs twice on the one of
+   `YoutubeDownloader`, for its own pack and for the version `YoutubeDownloader.Converter`
+   asks of it.
+   *Audit rule*: after each merge `Directory.Build.props` still carries the three settings.
 6. Readme files name the fork's packages wherever they tell what to install: in `Readme.md`
    the "Extension packages" bullet, the "Install" line and the muxing note; in
    `YoutubeDownloader.Converter/Readme.md` the two badges and the "Install" line. They use
@@ -189,7 +211,7 @@ files may differ, and each must show exactly the delta listed above.
 dotnet build -c Release --no-incremental
 dotnet test YoutubeDownloader.Tests -c Release --no-build
 dotnet test YoutubeDownloader.Converter.Tests -c Release --no-build
-dotnet pack -c Release -o <scratch dir outside the repo>
+dotnet pack -c Release --no-build -p:BuildProjectReferences=false -o <scratch dir outside the repo>
 dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net10.0 -o <scratch dir>/net10.0
 dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net8.0 -o <scratch dir>/net8.0
 <scratch dir>/net10.0/YoutubeDownloader.AotCompatibility <video ID> <scratch dir>/net10.0.mp4
@@ -214,6 +236,10 @@ dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net8.0 
   is the only one.
 - Only item 8 of the fork delta is pinned, by the probe: the whole-merge check above is what
   protects the rest.
+- The pack is the one of the release workflow: it packs the build of the first command, and
+  the property makes GitVersion run once per project (item 5 of the fork delta). The property
+  needs `--no-build`: in a pack that builds, it stops a project from building the ones it
+  references.
 - The pack must produce exactly `Etherna.YoutubeDownloader.X.Y.Z.nupkg`,
   `Etherna.YoutubeDownloader.Converter.X.Y.Z.nupkg` and their `.snupkg`.
 
@@ -221,7 +247,8 @@ dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net8.0 
 
 1. Tag the tip of `main` — the merge commit or the last follow-up commit — `eth-vX.Y.Z`.
 2. Pack locally and check names and version before pushing: GitVersion reads the version
-   from the tag, while an untagged commit after the merge gets the next patch number.
+   from the tag, while an untagged commit after the merge gets the next patch number as a
+   pre-release (`6.6.5-3`: the number counts the commits since the last tag).
 3. `git push origin main eth-vX.Y.Z`. The tag triggers
    `.github/workflows/nuget-stable-deploy.yml`: build, pack and push to nuget.org.
 4. The push uses nuget.org trusted publishing: `NuGet/login@v1` with the organization secret
