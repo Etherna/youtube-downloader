@@ -6,7 +6,7 @@ upstream release tags and carries a small, deliberate delta. This file is the co
 whoever merges the next upstream release, human or agent: what the fork renames, what it
 removes, what it adds, and how a release is verified and published.
 
-**Upstream baseline: 6.6.3** (merge chain: … → 6.4.4 → 6.5.3 → 6.5.7 → 6.6.3).
+**Upstream baseline: 6.6.4** (merge chain: … → 6.4.4 → 6.5.3 → 6.5.7 → 6.6.3 → 6.6.4).
 
 ## Branches, remotes, tags
 
@@ -95,9 +95,10 @@ differs is a merge mistake.
    *Audit rule*: after each merge `grep -il deorcify */obj/project.assets.json` finds
    nothing, and new upstream dependencies are checked for equivalent behaviour.
 3. **No upstream political statements or branding.** `Readme.md` has the fork preamble
-   prepended and loses the badges, the donation banner, the icon and the "Terms of use"
-   section; in `Directory.Build.props` the package `Description` is upstream's without its
-   closing note on Russia and Belarus.
+   prepended and loses the badges, the donation banner, the icon and upstream's statement on
+   the terms of use (a "Terms of use" section up to 6.6.3, since 6.6.4 a quote block above the
+   description of the library); in `Directory.Build.props` the package `Description` is
+   upstream's without its closing note on Russia and Belarus.
 4. **Packaging identity**, in `Directory.Build.props` and the two packable projects:
    Etherna `Company` and `Copyright`, `PackageId` `Etherna.*`, the fork's project and
    repository URLs, `PackageLicenseFile` `LICENSE` (packed from the repository root) in place
@@ -115,7 +116,7 @@ differs is a merge mistake.
    - `GitVersionOutputFile`, one version file per build instance
      (`obj/gitversion.<target framework>.json`). By default GitVersion.MsBuild keeps one file
      per project, `obj/gitversion.json`, which every build instance rewrites and reads back:
-     the inner builds of the four target frameworks run in parallel, and one that reads the
+     the inner builds of the five target frameworks run in parallel, and one that reads the
      file while another has truncated it fails with
      `JsonException: The input does not contain any JSON tokens`;
    - `GitVersion_CommandLineArguments` with `--telemetry-opt-out`: GitVersion 7 can send
@@ -132,28 +133,29 @@ differs is a merge mistake.
    asks of it.
    *Audit rule*: after each merge `Directory.Build.props` still carries the three settings.
 6. Readme files name the fork's packages wherever they tell what to install: in `Readme.md`
-   the "Extension packages" bullet, the "Install" line and the muxing note; in
+   the converter bullet of the "See also" list and the "Install" line; in
    `YoutubeDownloader.Converter/Readme.md` the two badges and the "Install" line. They use
    `Etherna.YoutubeDownloader` and `Etherna.YoutubeDownloader.Converter` for names, nuget.org
    links and badges, and the `YoutubeDownloader.Converter` directory for the links to the
    converter. In `Readme.md` those links and the demo image are absolute URLs on the fork's
    `main` branch (`github.com/Etherna/youtube-downloader/tree/main/…`,
    `raw.githubusercontent.com/Etherna/youtube-downloader/main/…`): the file is also the
-   readme of the package on nuget.org, where relative targets do not resolve. The converter
-   readme also links ffbinaries.com for the FFmpeg download.
+   readme of the package on nuget.org, where relative targets do not resolve.
 7. Demo projects: no application icon and no window icon — `Views/MainWindow.axaml` of the
    GUI demo loses upstream's `Icon="/favicon.ico"`, which makes the window fail at startup
    when the asset is missing.
 8. **No internalized dependencies.** Upstream marks five package references with
-   `Internalize="true" PrivateAssets="all"` (AngleSharp, JsonExtensions and PowerKit in the
-   main project, CliWrap and PowerKit in the converter), and `Binternal` merges those
-   packages into the two assemblies. The fork removes the two attributes, so the packages
+   `Internalize="true" PrivateAssets="all"` (AngleSharp, PowerKit and PowerKit.Json in the
+   main project, where JsonExtensions was up to 6.6.3, CliWrap and PowerKit in the
+   converter), and `Binternal` merges those packages into the two assemblies. The fork
+   removes the two attributes, so the packages
    are ordinary dependencies of `Etherna.YoutubeDownloader` and
    `Etherna.YoutubeDownloader.Converter`, as AngleSharp and CliWrap were up to 6.5.7.
    It also removes the `Binternal` reference of the two projects and, as for Deorcify, its
    `PackageVersion`: a reference that comes back through a merge fails the restore
    (NU1010).
-   The merged assemblies cannot be compiled ahead of time. `JsonExtensions.dll` and
+   The merged assemblies cannot be compiled ahead of time (measured with upstream's
+   references of 6.6.3, not again with the ones of 6.6.4). `JsonExtensions.dll` and
    `CliWrap.dll` carry their own copy of PowerKit, and below net10.0 they, PowerKit and
    the project each carry their own PolyShim polyfills; ILRepack (2.0.44 in Binternal
    1.0.2, 2.0.46 in 1.0.3) adds the nested types of a type it has already imported a
@@ -234,6 +236,21 @@ differs is a merge mistake.
     *Audit rule*: after each merge the controller still catches the `XmlException`:
     `ClosedCaptionResponseSpecs` fails without it. The item can go once upstream reports
     such a response with an exception of the library.
+13. **The fork is on .NET 10.** Upstream moved to .NET 11 in 6.6.4: `global.json` asks for
+    the SDK 11.0.100, the two libraries add `net11.0` to their target frameworks, and the
+    test and demo projects target `net11.0` alone. The fork keeps the SDK 10.0.100 in
+    `global.json`, leaves `net11.0` out of the target frameworks of the two libraries, and
+    keeps `net10.0` in the four test and demo projects: seven lines in seven files, and no
+    source change, because the code of 6.6.4 builds with the SDK 10. The two workflows set
+    up the SDK `10.0.x`, and the AOT probe targets `net10.0;net8.0`. The packages have no
+    `net11.0` build: a net11.0 application resolves the net10.0 one.
+    [YEF-32](https://etherna.atlassian.net/browse/YEF-32) tracks the upgrade, and lists
+    what to restore.
+    *Audit rule*: after each merge no `.csproj` and no `global.json` names `net11.0` or an
+    SDK 11, and the code still builds with the SDK 10. When it no longer does, because
+    upstream uses a language feature or an API the SDK 10 lacks, the choice is between
+    YEF-32 and a change to upstream's source, which is new fork delta: it is the
+    maintainer's to make. The item goes with YEF-32.
 
 `Converter.cs` carries no other fork delta. The `-movflags faststart` patch the fork had
 since 2023 was removed in 6.6.3: the 6.5.7 merge had left it applied only when subtitles were
@@ -250,7 +267,7 @@ directly has to add fast-start in its own pipeline.
   `PublicKeyToken=38e8701660f6cf4a`. Changing the seed changes the assembly identity for
   every consumer.
 - **Internalized dependencies** through `Binternal` (`Internalize="true"`): upstream merges
-  AngleSharp, JsonExtensions and PowerKit into its main assembly, CliWrap and PowerKit into
+  AngleSharp, PowerKit and PowerKit.Json into its main assembly, CliWrap and PowerKit into
   the converter's. The fork does not (item 8 of the fork delta): here they are package
   dependencies, and `Binternal` is not referenced.
 - **Language version**: no project sets `LangVersion`, in the fork as upstream. The projects
@@ -267,7 +284,13 @@ Conflict classes to expect, and how each resolves:
 - `modify/delete` — a file from "Files the fork does not track": `git rm`;
 - `file location` — a new upstream file in a renamed directory: `git add`;
 - content conflicts in the project files, `Directory.Build.props`, `Readme.md` and
-  `Converter.cs`: take upstream's side and re-apply the delta listed above.
+  `Converter.cs`: take upstream's side and re-apply the delta listed above;
+- the target frameworks and the SDK of `global.json` (item 13 of the fork delta): at 6.6.4
+  upstream's values came in with no conflict, on lines the fork had left alone, and from now
+  on they conflict whenever upstream changes them again. Either way the merge commit takes
+  upstream's values, and a follow-up commit, `keep the fork on .NET 10`, re-applies the
+  fork's: the merge commit carries upstream's hunks alone, and the follow-up is the whole
+  difference.
 
 Whole-merge check, before committing: for every file upstream touched, the fork's diff
 against upstream must be the same on both sides of the merge —
@@ -288,11 +311,12 @@ dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net8.0 
 <scratch dir>/net8.0/YoutubeDownloader.AotCompatibility <video ID> <scratch dir>/net8.0.mp4
 ```
 
-- The build covers netstandard2.0, net6.0, net7.0 and net10.0 and treats warnings as errors.
+- The build covers netstandard2.0, net6.0, net7.0, net8.0 and net10.0 and treats warnings as
+  errors.
 - The tests are upstream's and talk to live YouTube; the converter ones also download FFmpeg.
   They need a network YouTube does not treat as a bot, which is why CI keeps them commented
-  out: run them locally before a release. At 6.6.3: 167 passed and 8 skipped by upstream,
-  12 passed.
+  out: run them locally before a release. At 6.6.4, with the tests of the fork: 173 passed
+  and 8 skipped by upstream, 16 passed.
 - `EmbeddedCaptionSpecs`, in the converter tests, is the fork's and needs FFmpeg only: a fake
   HTTP handler serves the media stream and the closed caption track. It pins items 9, 10
   and 11 of the fork delta, and adds 4 tests to the 12 of upstream.
@@ -302,7 +326,8 @@ dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net8.0 
 - The two publishes compile the libraries ahead of time, through the fork's probe
   `YoutubeDownloader.AotCompatibility`: both assemblies are rooted, so all of their code is
   compiled, and a trim or AOT warning is an error. The net10.0 probe takes the net10.0
-  assemblies, the net8.0 one the net7.0 assemblies. They need the native toolchain of the
+  assemblies, the net8.0 one the net8.0 assemblies (the net7.0 ones up to 6.6.3, when the
+  libraries had no net8.0 build). They need the native toolchain of the
   platform (clang on Linux, `<rid>` `linux-x64`). The binaries then run the public API
   against live YouTube, on the network the tests need, and with an output path they also
   download the video and mux it through the FFmpeg found on the `PATH`. CI repeats the two
