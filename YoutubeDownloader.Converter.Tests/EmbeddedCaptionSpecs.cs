@@ -18,7 +18,7 @@ using YoutubeExplode.Videos.Streams;
 
 namespace YoutubeExplode.Converter.Tests;
 
-// This file belongs to the fork: see items 9 and 10 of the fork delta in AGENTS.md.
+// This file belongs to the fork: see items 9, 10 and 11 of the fork delta in AGENTS.md.
 // Unlike the other tests, these don't talk to YouTube: a fake HTTP handler serves
 // the media stream and the closed caption track.
 public class EmbeddedCaptionSpecs : IAsyncLifetime
@@ -155,6 +155,24 @@ public class EmbeddedCaptionSpecs : IAsyncLifetime
                 ("00:50:00,000", "00:50:01,000", "one"),
                 ("01:50:01,000", "01:50:02,000", "two")
             );
+    }
+
+    [Fact]
+    public async Task I_can_download_a_video_with_subtitles_that_have_no_captions()
+    {
+        // Act
+        var captions = await DownloadCaptionsAsync(
+            "mp4",
+            """
+            <timedtext format="3">
+              <body>
+              </body>
+            </timedtext>
+            """
+        );
+
+        // Assert
+        captions.Should().BeEmpty();
     }
 
     private class FakeYoutubeHandler(byte[] streamContent, string trackContent) : HttpMessageHandler

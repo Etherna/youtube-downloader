@@ -38,7 +38,9 @@ internal partial class Converter(VideoClient videoClient, FFmpeg ffmpeg, Convers
         {
             // Upstream adds -fix_sub_duration here, which makes FFmpeg lose the last subtitle
             // of each input. The fork writes subtitle files with valid durations instead.
-            arguments.Add("-i").Add(subtitleInput.FilePath);
+            // The fork also names the format of the file. FFmpeg can't tell it when the track
+            // has no captions and the file is empty, and fails the whole conversion.
+            arguments.Add("-f").Add("srt").Add("-i").Add(subtitleInput.FilePath);
         }
 
         // Explicitly specify that all inputs should be used, because by default
