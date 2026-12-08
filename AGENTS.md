@@ -206,6 +206,20 @@ differs is a merge mistake.
     *Audit rule*: after each merge `Converter.cs` still passes `-time_base:s 1/1000` for an
     MP4 with subtitles: `EmbeddedCaptionSpecs` fails without it. The item can go once
     upstream's converter keeps the times.
+11. **A track with no captions doesn't fail the download.** The subtitle file of a closed
+    caption track with no captions is empty. Upstream passes it to FFmpeg without its format,
+    FFmpeg can't tell what it is (`Error opening input: Invalid data found when processing
+    input`), and the whole conversion fails. Upstream met it in
+    [YoutubeExplode issue 671](https://github.com/Tyrrrz/YoutubeExplode/issues/671) and
+    stopped leaving out the captions made of whitespace, so that the file is not empty; a
+    track that still comes out with no captions fails as before.
+    The fork passes `-f srt` before the `-i` of each subtitle input (`Converter.ProcessAsync`):
+    the track becomes a subtitle stream with no captions. The track is not left out of the
+    file, because a consumer can match the subtitle streams to the tracks it asked for by
+    their position, as Etherna Video Importer does.
+    *Audit rule*: after each merge `Converter.cs` still passes `-f srt` before each subtitle
+    input: `EmbeddedCaptionSpecs` fails without it. The item can go once upstream's
+    converter takes a track with no captions.
 
 `Converter.cs` carries no other fork delta. The `-movflags faststart` patch the fork had
 since 2023 was removed in 6.6.3: the 6.5.7 merge had left it applied only when subtitles were
@@ -266,8 +280,8 @@ dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net8.0 
   out: run them locally before a release. At 6.6.3: 167 passed and 8 skipped by upstream,
   12 passed.
 - `EmbeddedCaptionSpecs`, in the converter tests, is the fork's and needs FFmpeg only: a fake
-  HTTP handler serves the media stream and the closed caption track. It pins items 9 and 10
-  of the fork delta, and adds 3 tests to the 12 of upstream.
+  HTTP handler serves the media stream and the closed caption track. It pins items 9, 10
+  and 11 of the fork delta, and adds 4 tests to the 12 of upstream.
 - The two publishes compile the libraries ahead of time, through the fork's probe
   `YoutubeDownloader.AotCompatibility`: both assemblies are rooted, so all of their code is
   compiled, and a trim or AOT warning is an error. The net10.0 probe takes the net10.0
@@ -279,7 +293,7 @@ dotnet publish YoutubeDownloader.AotCompatibility -c Release -r <rid> -f net8.0 
   checking the audit rule of item 8 on the project files; it does not run the binaries.
   An upstream merge pushed straight to `main` opens no pull request: there the local run
   is the only one.
-- Only items 8, 9 and 10 of the fork delta are pinned, by the probe and by
+- Only items 8 to 11 of the fork delta are pinned, by the probe and by
   `EmbeddedCaptionSpecs`: the whole-merge check above is what protects the rest.
 - The pack is the one of the release workflow: it packs the build of the first command, and
   the property makes GitVersion run once per project (item 5 of the fork delta). The property
