@@ -5,9 +5,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
-using JsonExtensions.Reading;
 using Lazy;
 using PowerKit.Extensions;
+using PowerKit.Json.Extensions;
 using YoutubeExplode.Utils;
 using YoutubeExplode.Utils.Extensions;
 
@@ -34,6 +34,14 @@ internal partial class VideoWatchPage(IHtmlDocument content)
             ?.Pipe(s =>
                 DateTimeOffset.ParseOrNull(s, CultureInfo.InvariantCulture, DateTimeStyles.None)
             );
+
+    [Lazy]
+    public bool? IsShort =>
+        content
+            .QuerySelector("meta[property=\"og:url\"]")
+            ?.GetAttribute("content")
+            ?.NullIfWhiteSpace()
+            ?.Pipe(s => s.Contains("/shorts/", StringComparison.OrdinalIgnoreCase));
 
     [Lazy]
     public long? LikeCount =>
@@ -95,7 +103,7 @@ internal partial class VideoWatchPage(IHtmlDocument content)
             .WhereNotNullOrWhiteSpace()
             .FirstOrDefault()
             ?.Pipe(Json.Extract)
-            .Pipe(Json.TryParse);
+            .Pipe(j => JsonElement.TryParse(j));
 
     [Lazy]
     public PlayerResponse? PlayerResponse =>
@@ -108,13 +116,13 @@ internal partial class VideoWatchPage(IHtmlDocument content)
             .WhereNotNullOrWhiteSpace()
             .FirstOrDefault()
             ?.Pipe(Json.Extract)
-            .Pipe(Json.TryParse)
+            .Pipe(j => JsonElement.TryParse(j))
             ?.Pipe(j => new PlayerResponse(j))
         ?? PlayerConfig
             ?.GetPropertyOrNull("args")
             ?.GetPropertyOrNull("player_response")
             ?.GetStringOrNull()
-            ?.Pipe(Json.TryParse)
+            ?.Pipe(j => JsonElement.TryParse(j))
             ?.Pipe(j => new PlayerResponse(j));
 }
 
