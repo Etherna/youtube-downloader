@@ -13,8 +13,11 @@ removes, what it adds, and how a release is verified and published.
 - Fork branch: `main`, on `origin` (`Etherna/youtube-downloader`). Releases are cut from it.
 - Upstream remote: `youtubeExplode` (`Tyrrrz/YoutubeExplode`). Its default branch is `prime`
   since 6.6; `master` is no longer updated. Release tags are bare versions (`6.6.3`, `6.6`).
-- Fork release tags: `eth-vX.Y.Z` (`GitVersion.yml` sets `tag-prefix: 'eth-v'`), where X.Y.Z
-  is the upstream version the release merges.
+- Fork release tags: `eth-vX.Y.Z` (`GitVersion.yml` sets `tag-prefix: 'eth-v'`). X.Y.Z is the
+  fork's own version, not upstream's. Up to 6.6.3 it was the upstream version the release
+  merged; `eth-v6.6.4` is a fork-only release on upstream 6.6.3, upstream then published a
+  6.6.4 of its own, and the fork carries it from `eth-v6.6.5`. Which upstream version a
+  commit carries is the "Upstream baseline" line above, never the number of its tag.
 
 ## Rename rules
 
