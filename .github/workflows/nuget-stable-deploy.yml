@@ -29,10 +29,15 @@ jobs:
       run: dotnet build --configuration Release
 
 #    - name: Run unit tests
-#      run: dotnet test --configuration Release
+#      run: dotnet test --configuration Release --no-build
       
+    # Pack the build of the step before: building again would run GitVersion again for every target
+    # framework. A package asks the projects it references for their version with
+    # BuildProjectReferences=false: passing it to the pack too makes that request share the build
+    # instance of the referenced project's own pack, so GitVersion runs once per project instead of
+    # twice on the same version file. The property needs --no-build, where it changes nothing else.
     - name: Generate nuget package
-      run: dotnet pack --configuration Release -o nupkg
+      run: dotnet pack --configuration Release --no-build -p:BuildProjectReferences=false -o nupkg
 
     # The issued key lives one hour: request it next to the push that spends it.
     - name: Login to NuGet

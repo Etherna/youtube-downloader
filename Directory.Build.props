@@ -46,4 +46,26 @@
   <PropertyGroup>
     <AssemblyOriginatorKeySeed>YoutubeExplode</AssemblyOriginatorKeySeed>
   </PropertyGroup>
+
+  <!-- GitVersion.MsBuild writes and reads its version file at a path of the project, shared by every build instance
+       of a multi targeting project: the inner builds of the target frameworks run in parallel, and one of them can
+       read the file while another is rewriting it, failing on an empty file. One file per instance. The override
+       must stay in props, imported before the ones of the package, which freeze the arguments of the tool with the
+       value they find, and can't use $(BaseIntermediateOutputPath), still undefined when this file is imported. -->
+  <PropertyGroup>
+    <GitVersionOutputFile>$(MSBuildProjectDirectory)/obj/gitversion.$(TargetFramework).json</GitVersionOutputFile>
+  </PropertyGroup>
+
+  <!-- GitVersion 7 leaves the assembly version attributes to the SDK, which appends the commit to an informational
+       version that already ends with it (6.6.4+Branch.main.Sha.<commit>): keep it as GitVersion computes it. -->
+  <PropertyGroup>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <!-- GitVersion 7 can send sampled usage data of its command line tool to PostHog Cloud, and GitVersion.MsBuild
+       runs that tool in every build instance (https://gitversion.net/docs/usage/cli/telemetry-policy). No build of
+       this repository sends it. Like the override above, the argument must be set in props. -->
+  <PropertyGroup>
+    <GitVersion_CommandLineArguments>--telemetry-opt-out</GitVersion_CommandLineArguments>
+  </PropertyGroup>
 </Project>

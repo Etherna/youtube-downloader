@@ -1,6 +1,6 @@
 using System.Linq;
 using System.Threading.Tasks;
-using FluentAssertions;
+using AwesomeAssertions;
 using Xunit;
 using YoutubeExplode.Common;
 using YoutubeExplode.Tests.TestData;
@@ -22,6 +22,28 @@ public class ChannelSpecs
         channel.Id.Value.Should().Be(ChannelIds.Normal);
         channel.Url.Should().NotBeNullOrWhiteSpace();
         channel.Title.Should().Be("MrBeast");
+        channel.Thumbnails.Should().NotBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/channel/" + ChannelIds.Normal, ChannelIds.Normal)]
+    [InlineData("https://www.youtube.com/user/" + UserNames.Normal, "UCX6OQ3DkcsbYNE6H8uQQuVA")]
+    [InlineData("https://www.youtube.com/c/" + ChannelSlugs.Normal, "UCSli-_XJrdRwRoPw8DXRiyw")]
+    [InlineData("https://www.youtube.com/@" + ChannelHandles.Normal, "UCX6OQ3DkcsbYNE6H8uQQuVA")]
+    public async Task I_can_get_the_metadata_of_a_channel_by_URL(
+        string identifier,
+        string expectedChannelId
+    )
+    {
+        // Arrange
+        using var youtube = new YoutubeClient();
+
+        // Act
+        var channel = await youtube.Channels.GetAsync(identifier);
+
+        // Assert
+        channel.Id.Value.Should().Be(expectedChannelId);
+        channel.Title.Should().NotBeNullOrWhiteSpace();
         channel.Thumbnails.Should().NotBeEmpty();
     }
 

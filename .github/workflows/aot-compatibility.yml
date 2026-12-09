@@ -34,7 +34,7 @@ jobs:
 
     # Publishing the probe compiles both libraries ahead of time, rooted whole, and fails on any
     # trim or AOT warning. The net10.0 probe takes their net10.0 assemblies, the net8.0 one their
-    # net7.0 assemblies. The binaries are not run here: they talk to live YouTube.
+    # net8.0 assemblies. The binaries are not run here: they talk to live YouTube.
     - name: Publish the probe for net10.0
       run: dotnet publish YoutubeDownloader.AotCompatibility --configuration Release -r linux-x64 -f net10.0
 

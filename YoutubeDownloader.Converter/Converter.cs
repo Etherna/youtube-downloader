@@ -36,12 +36,11 @@ internal partial class Converter(VideoClient videoClient, FFmpeg ffmpeg, Convers
         // Subtitle inputs
         foreach (var subtitleInput in subtitleInputs)
         {
-            arguments
-                // Fix invalid subtitle durations for each input
-                // https://github.com/Tyrrrz/YoutubeExplode/issues/756
-                .Add("-fix_sub_duration")
-                .Add("-i")
-                .Add(subtitleInput.FilePath);
+            // Upstream adds -fix_sub_duration here, which makes FFmpeg lose the last subtitle
+            // of each input. The fork writes subtitle files with valid durations instead.
+            // The fork also names the format of the file. FFmpeg can't tell it when the track
+            // has no captions and the file is empty, and fails the whole conversion.
+            arguments.Add("-f").Add("srt").Add("-i").Add(subtitleInput.FilePath);
         }
 
         // Explicitly specify that all inputs should be used, because by default
@@ -88,6 +87,12 @@ internal partial class Converter(VideoClient videoClient, FFmpeg ffmpeg, Convers
         if (container == Container.Mp4 && subtitleInputs.Any())
         {
             arguments.Add("-c:s").Add("mov_text");
+
+            // The fork sets the time base of the subtitle streams to a millisecond. With the
+            // microsecond FFmpeg picks, its MP4 muxer can't store more than 35:47 between the
+            // end of a subtitle and the start of the next one: it writes the next one right
+            // after, and every one that follows too.
+            arguments.Add("-time_base:s").Add("1/1000");
         }
 
         // MP3: force the audio streams to be re-encoded by explicitly specifying quality,
@@ -246,7 +251,7 @@ internal partial class Converter(VideoClient videoClient, FFmpeg ffmpeg, Convers
 
             subtitleInputs.Add(subtitleInput);
 
-            await videoClient.ClosedCaptions.DownloadAsync(
+            await DownloadSubtitlesAsync(
                 trackInfo,
                 subtitleInput.FilePath,
                 trackProgress,

@@ -6,8 +6,8 @@
     of their code is compiled and not only what Program.cs reaches, and any trim or AOT warning
     fails the publish.
 
-    The two target frameworks get different builds of the libraries: a net8.0 app resolves
-    their net7.0 assemblies.
+    The two target frameworks get different builds of the libraries: the net10.0 and the
+    net8.0 assemblies.
 
       dotnet publish YoutubeDownloader.AotCompatibility -c Release -r linux-x64 -f net10.0
       dotnet publish YoutubeDownloader.AotCompatibility -c Release -r linux-x64 -f net8.0
